@@ -1,0 +1,61 @@
+#cloud-config
+hostname: oaa-demo
+manage_etc_hosts: true
+groups: [docker]
+users:
+  - name: oaa
+    shell: /bin/bash
+    groups: [sudo, docker]
+    lock_passwd: true
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    ssh_authorized_keys:
+      - '@PUBLIC_KEY@'
+disable_root: true
+ssh_pwauth: false
+ssh_deletekeys: true
+ssh_genkeytypes: [ed25519]
+ssh_quiet_keygen: true
+ssh:
+  emit_keys_to_console: false
+no_ssh_fingerprints: true
+growpart:
+  mode: auto
+  devices: ["/"]
+resize_rootfs: true
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-oaa.conf
+    permissions: '0644'
+    content: |
+      AllowUsers oaa
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      AllowAgentForwarding no
+      X11Forwarding no
+      GatewayPorts no
+      PermitListen 127.0.0.1:11435
+      PermitOpen 127.0.0.1:8787 127.0.0.1:18789
+  - path: /usr/local/sbin/oaa-console
+    permissions: '0755'
+    content: |
+      #!/bin/sh
+      set -eu
+      addr=$(ip -4 -o addr show scope global | awk 'NR==1 {split($4,x,"/"); print x[1]}')
+      fingerprint=$(ssh-keygen -E sha256 -lf /etc/ssh/ssh_host_ed25519_key.pub | awk '{print $2}')
+      printf 'Only As Asked   oaa-demo\nIPv4 %s\nSSH host fingerprint %s\n' "$addr" "$fingerprint" > /etc/issue
+      cat /etc/issue > /dev/tty1
+  - path: /etc/systemd/system/oaa-console.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Print local SSH identity in the Hyper-V console
+      Wants=network-online.target
+      After=network-online.target cloud-init.service
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/oaa-console
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, oaa-console.service]

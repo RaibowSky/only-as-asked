@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Only As Asked · Execution history</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg
+          width="35"
+          height="39"
+          viewBox="0 0 36 40"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M18 2 33 8v12q-1 10-15 18Q4 30 3 20V8Z"
+            stroke="currentColor"
+            stroke-width="2.5"
+          />
+          <path
+            d="M10 15v6l8 5 8-5v-6l-8-4Z"
+            stroke="currentColor"
+            stroke-width="2.5"
+          />
+          <path
+            d="m11 15 7 5 7-5m-7 5v6"
+            stroke="currentColor"
+            stroke-width="2.5"
+          />
+        </svg>
+        Only As Asked
+      </div>
+      <nav aria-label="Workspace">
+        <button type="button" id="replay" aria-pressed="false">Guided replay</button>
+        <button type="button" id="runs" aria-pressed="true">Runs</button>
+        <button type="button" id="intent" aria-pressed="false">Intent</button>
+        <button type="button" id="results" aria-pressed="false">Results</button>
+        <button type="button" id="controls" aria-pressed="false">
+          Sandbox controls
+        </button>
+      </nav>
+      <div class="toolbar">
+        <span id="health" role="status">Connecting…</span>
+        <button type="button" id="language">繁中</button>
+        <details id="export">
+          <summary>Export</summary>
+          <div>
+            <a download href="/api/export.json">JSON</a
+            ><a download href="/api/export.csv">CSV</a>
+          </div>
+        </details>
+      </div>
+    </header>
+    <div id="notice" role="alert" hidden></div>
+    <section id="guide" hidden aria-label="Evidence replay">
+      <div aria-live="polite"><small id="counter"></small><h2 id="guide-title"></h2><p id="guide-note"></p></div>
+      <div class="buttons"><button type="button" id="previous">Back</button>
+      <button type="button" id="next">Next</button><button type="button" id="exit">Exit</button></div>
+    </section>
+    <div class="shell">
+      <aside>
+        <div class="side-title">
+          <h2 id="label">Run history</h2>
+          <span id="total"></span>
+        </div>
+        <label class="search"
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" /></svg
+          ><input
+            id="search"
+            type="search"
+            autocomplete="off"
+            aria-label="Search"
+            placeholder="Search history"
+        /></label>
+        <div id="history"></div>
+      </aside>
+      <main id="main" tabindex="-1"></main>
+    </div>
+  </body>
+</html>

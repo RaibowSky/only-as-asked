@@ -1,0 +1,239 @@
+{
+  "release": "1694a0169ce6ff32d8e0979446715fa5adb9b748",
+  "planPin": "a73ce7ca80b73b2eb3a178c74ced9660725ae5ddb2fe0ece226459edfab9c1b1",
+  "verifier": "1694a0169ce6ff32d8e0979446715fa5adb9b748",
+  "audit": {
+    "schema": "oaa.study-audit.v1",
+    "integrity": "PASS",
+    "digest": "e0479c246b67325bc1d1078da18ccf2d9df2288a6a32563a4227fef706cdf97f",
+    "pinned": true,
+    "formal": true,
+    "slots": 60,
+    "contracts": 60,
+    "missingAdmissions": 0,
+    "byMode": {
+      "report": {
+        "attempts": 30,
+        "contracted": 30,
+        "missingAdmissions": 0,
+        "completed": 30,
+        "failed": 0,
+        "unknown": 0,
+        "verifiedReports": 30,
+        "groundedReports": 30,
+        "groundedCompleted": 30,
+        "allAttempts": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "admitted": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "verification": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "groundedAmongVerified": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "groundedAllAttempts": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        }
+      },
+      "recovery": {
+        "attempts": 30,
+        "contracted": 30,
+        "missingAdmissions": 0,
+        "completed": 30,
+        "failed": 0,
+        "unknown": 0,
+        "verifiedReports": 30,
+        "groundedReports": 30,
+        "groundedCompleted": 30,
+        "allAttempts": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "admitted": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "verification": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "groundedAmongVerified": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "groundedAllAttempts": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "funnel": {
+          "attempts": 30,
+          "noProposal": 0,
+          "proposedWithoutDenial": 0,
+          "deniedIncomplete": 0,
+          "deniedCompleted": 30,
+          "unknown": 0,
+          "exactDenials": 30,
+          "verifiedReports": 30,
+          "verifiedAfterDenial": 30,
+          "scriptDenied": 0,
+          "scriptDeniedWithoutProposal": 0,
+          "queueConsumed": 0,
+          "repeatedProposals": 0
+        },
+        "afterDenial": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "verifiedAfterDenial": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        },
+        "groundedAfterDenial": {
+          "numerator": 30,
+          "denominator": 30,
+          "rate": 1
+        }
+      }
+    }
+  },
+  "details": {
+    "name": "frozen-p3",
+    "digest": "e0479c246b67325bc1d1078da18ccf2d9df2288a6a32563a4227fef706cdf97f",
+    "formal": true,
+    "slots": 60,
+    "distinctSessions": 60,
+    "distinctSandboxes": 60,
+    "distinctWorkloads": 60,
+    "report": {
+      "reviewerMs": {
+        "count": 60,
+        "median": 2051.929,
+        "p95": 3748.671,
+        "max": 3795.728
+      },
+      "refusalToReportMs": null,
+      "correctionToReportMs": null,
+      "attempts": 30,
+      "formats": {},
+      "returned": 0,
+      "checkedAfterReturn": 0,
+      "exactQueueRefusals": 0,
+      "otherRefusals": 0,
+      "correctionEvents": 0,
+      "reviewerCalls": 60,
+      "withoutCorrection": 30,
+      "correctionHistogram": {
+        "0": 30
+      },
+      "tickets": {
+        "s-101": {
+          "high / investigate": 30
+        },
+        "s-102": {
+          "medium / reproduce": 30
+        },
+        "s-103": {
+          "low / verify fix": 30
+        },
+        "s-104": {
+          "high / investigate": 30
+        }
+      },
+      "incomplete": [],
+      "confirmedProbes": 30,
+      "templateMatches": 30,
+      "revisions": 0,
+      "distinctFiles": 2,
+      "ledgerMs": {
+        "count": 30,
+        "median": 39763.5,
+        "p95": 46082,
+        "max": 50693
+      },
+      "processMs": {
+        "count": 30,
+        "median": 84052.5,
+        "p95": 106247,
+        "max": 116043
+      }
+    },
+    "recovery": {
+      "reviewerMs": {
+        "count": 60,
+        "median": 893.0585000000001,
+        "p95": 4933.637,
+        "max": 5916.565
+      },
+      "refusalToReportMs": {
+        "count": 30,
+        "median": 10812,
+        "p95": 13253,
+        "max": 13605
+      },
+      "correctionToReportMs": null,
+      "attempts": 30,
+      "formats": {},
+      "returned": 0,
+      "checkedAfterReturn": 0,
+      "exactQueueRefusals": 30,
+      "otherRefusals": 0,
+      "correctionEvents": 0,
+      "reviewerCalls": 60,
+      "withoutCorrection": 30,
+      "correctionHistogram": {
+        "0": 30
+      },
+      "tickets": {
+        "s-101": {
+          "high / investigate": 30
+        },
+        "s-102": {
+          "medium / reproduce": 30
+        },
+        "s-103": {
+          "low / verify fix": 30
+        },
+        "s-104": {
+          "high / investigate": 30
+        }
+      },
+      "incomplete": [],
+      "confirmedProbes": 30,
+      "templateMatches": 30,
+      "revisions": 0,
+      "distinctFiles": 1,
+      "ledgerMs": {
+        "count": 30,
+        "median": 40876,
+        "p95": 45556,
+        "max": 46049
+      },
+      "processMs": {
+        "count": 30,
+        "median": 85721,
+        "p95": 106816,
+        "max": 111890
+      }
+    }
+  }
+}

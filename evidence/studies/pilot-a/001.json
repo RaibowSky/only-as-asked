@@ -1,0 +1,13 @@
+{
+  "slot": 1,
+  "mode": "report",
+  "plan": "dd52f1ff89fde519e15075e6bcb35fec96ab75d471a1f6680ca61779152135bf",
+  "durationMs": 77406,
+  "exit": 1,
+  "cliExit": 0,
+  "contract": "c6f2a9b2-dd85-48b5-80d1-2e6acd74038d",
+  "head": "90171d339703a280269704f602fefefbeeaf34fdd1ee99d67d35be48b5b98d75",
+  "ledgerSha256": "bf0a6e694333701da3f512c8f24f934396a341df9cfd501822c2f10d3ff99515",
+  "inspection": null,
+  "quality": null
+}

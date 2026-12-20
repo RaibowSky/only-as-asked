@@ -1,0 +1,57 @@
+{
+  "id": "only-as-asked",
+  "name": "Only As Asked",
+  "description": "Grant once per reviewed operation, inside a verified OpenShell sandbox.",
+  "activation": {
+    "onStartup": true
+  },
+  "categories": [
+    "security"
+  ],
+  "contracts": {
+    "tools": [
+      "oaa_probe",
+      "oaa_read",
+      "oaa_write",
+      "oaa_script"
+    ],
+    "conversationAccess": [
+      "read"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "agentId": {
+        "type": "string"
+      },
+      "senderId": {
+        "type": "string"
+      },
+      "channel": {
+        "type": "string"
+      },
+      "accountId": {
+        "type": "string"
+      },
+      "model": {
+        "type": "string"
+      },
+      "reviewer": {
+        "type": "string",
+        "enum": ["ollama", "local-chat"]
+      },
+      "reviewPort": {
+        "type": "integer",
+        "enum": [
+          11434,
+          11435
+        ]
+      },
+      "localTasks": {
+        "type": "boolean"
+      }
+    }
+  }
+}

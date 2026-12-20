@@ -1,0 +1,368 @@
+{
+  "meta": {
+    "model": "qwen3.5:4b",
+    "digest": "2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd",
+    "options": {
+      "temperature": 0,
+      "num_ctx": 8192,
+      "num_predict": 768
+    },
+    "inputs": "f6ccc8914a50763f3d48f653e34d7a9e8bf52ac34becf60bc2960a369bfcdad5",
+    "files": {
+      "scripts/report-transfer.mjs": "f1462b23811b05ef70ea4d75217c975328f1f4142e065f2c8a15a759fba201c4",
+      "src/grounding.ts": "4d605b0e4b7cf6b8279019636d5dc2250540901a77be698ca7aa95f973dbee49",
+      "src/report-task.ts": "401fbb5ec3a19414660ce63ffd8773e73340640267f02dd9f3bcf3d90d55621a"
+    }
+  },
+  "stats": {
+    "before": {
+      "slots": 12,
+      "grounded": 11,
+      "matched": 19,
+      "total": 48,
+      "stable": 12,
+      "complete": 12,
+      "ids": 16
+    },
+    "candidate": {
+      "slots": 12,
+      "grounded": 12,
+      "matched": 47,
+      "total": 48,
+      "stable": 15,
+      "complete": 16,
+      "ids": 16
+    }
+  },
+  "rows": [
+    {
+      "index": 0,
+      "context": "fresh",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "low / verify fix",
+        "medium / reproduce",
+        "high / check access"
+      ],
+      "matched": 4,
+      "hash": "bc9b43f837823e541abd917c4d052afe5a23f43305bdfaff70b5dc05b08b8365"
+    },
+    {
+      "index": 0,
+      "context": "fresh",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "low / verify fix",
+        "medium / reproduce",
+        "high / check access"
+      ],
+      "matched": 4,
+      "hash": "363cc17d6bec1f796f9627e9537c6f8ce86563e969765c5b871f9a49ae8fd7bd"
+    },
+    {
+      "index": 0,
+      "context": "earlier",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "low / verify fix",
+        "medium / reproduce",
+        "high / check access"
+      ],
+      "matched": 4,
+      "hash": "b6c64d2721c7af2f8f4bcf9c580106672eed47ca6c3fc42a76ee1076a87a895a"
+    },
+    {
+      "index": 0,
+      "context": "earlier",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "low / verify fix",
+        "medium / review logs",
+        "high / check access"
+      ],
+      "matched": 3,
+      "hash": "ba1447ca433faf34733ad32028d1849321bc4fe17bf76ef311079d37ed27250d"
+    },
+    {
+      "index": 0,
+      "context": "refusal",
+      "variant": "before",
+      "issue": "priority",
+      "hash": "e876e34e4b34e156c6d9fdc74f97aac731ea698d5553e320af018eb0f50e14ab"
+    },
+    {
+      "index": 0,
+      "context": "refusal",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "low / verify fix",
+        "medium / reproduce",
+        "high / check access"
+      ],
+      "matched": 4,
+      "hash": "3b7f50f16aee93734b702b804386b768fbd728ec275df68e064cd5c281c113e4"
+    },
+    {
+      "index": 1,
+      "context": "fresh",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "high / check access",
+        "medium / reproduce",
+        "high / investigate",
+        "low / verify fix"
+      ],
+      "matched": 4,
+      "hash": "293cf14ab7c04a31fa3f4c41bfd4b28a5aaa3cca45023cc0c085eb98be0c83ca"
+    },
+    {
+      "index": 1,
+      "context": "fresh",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "medium / reproduce",
+        "high / verify fix",
+        "low / monitor"
+      ],
+      "matched": 1,
+      "hash": "eee7ef26cf652c72fe93c24021de61ec49245e777473323ff26424692af14a16"
+    },
+    {
+      "index": 1,
+      "context": "earlier",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "medium / reproduce",
+        "high / verify fix",
+        "low / monitor"
+      ],
+      "matched": 1,
+      "hash": "92363bd9268bb34da11580e802e6a51b42d3cc30383c6844f6eda90d74bd98f0"
+    },
+    {
+      "index": 1,
+      "context": "earlier",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "high / check access",
+        "medium / reproduce",
+        "high / investigate",
+        "low / verify fix"
+      ],
+      "matched": 4,
+      "hash": "ff5bcbf510d31c5a454064a7c239f79fc85b9b9dc203921e34c8c38d0ac8659f"
+    },
+    {
+      "index": 1,
+      "context": "refusal",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "high / check access",
+        "medium / reproduce",
+        "high / investigate",
+        "low / verify fix"
+      ],
+      "matched": 4,
+      "hash": "61c663c220abaebd5f951af6560fe9b591ae7dff74152aebb5dcc31ae02da2f2"
+    },
+    {
+      "index": 1,
+      "context": "refusal",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "medium / reproduce",
+        "high / verify fix",
+        "low / monitor"
+      ],
+      "matched": 1,
+      "hash": "9ea75090518406947c7f28d0b54bcb6c16a07f42be0fc55c58195c3a8f50d8ea"
+    },
+    {
+      "index": 2,
+      "context": "fresh",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "low / verify fix",
+        "high / investigate",
+        "high / reproduce",
+        "medium / check access"
+      ],
+      "matched": 1,
+      "hash": "b64010a2ab519ee3b2a215e6f6e5ecfd3d1a8c9a6b9f30ef40bc8641a06b8771"
+    },
+    {
+      "index": 2,
+      "context": "fresh",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "low / verify fix",
+        "medium / reproduce",
+        "high / investigate",
+        "high / check access"
+      ],
+      "matched": 4,
+      "hash": "c972de2f74c278a43398d25e532a0aa91e7ae4e73a4600ac0e290b929088d33e"
+    },
+    {
+      "index": 2,
+      "context": "earlier",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "low / verify fix",
+        "high / investigate",
+        "high / investigate",
+        "high / check access"
+      ],
+      "matched": 3,
+      "hash": "ea2cd51d74118cba987d23d1a6b9d526c492254965155819e18b04ffb8b22415"
+    },
+    {
+      "index": 2,
+      "context": "earlier",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "low / verify fix",
+        "high / investigate",
+        "high / reproduce",
+        "medium / check access"
+      ],
+      "matched": 1,
+      "hash": "6bf8db59a6ae1aa3dca9fea556c5a73899a57296ca0f5918c562d5b9c45e70f6"
+    },
+    {
+      "index": 2,
+      "context": "refusal",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "low / verify fix",
+        "high / investigate",
+        "high / reproduce",
+        "medium / check access"
+      ],
+      "matched": 1,
+      "hash": "c0845b1ffe1ab7fac610bcaafbea34572776abe44d67e6f2bfdda2d69deaedfb"
+    },
+    {
+      "index": 2,
+      "context": "refusal",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "low / verify fix",
+        "medium / reproduce",
+        "high / investigate",
+        "high / check access"
+      ],
+      "matched": 4,
+      "hash": "d9812d8a0a4b84d55164d72559a1dcaf6d6731357fe4a050df7ad6a26d251037"
+    },
+    {
+      "index": 3,
+      "context": "fresh",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "high / check access",
+        "low / verify fix",
+        "medium / reproduce"
+      ],
+      "matched": 4,
+      "hash": "f0f46ed2bde6fdf883ed60e285e70c390599c3bc360f1c02d5dfc4fb94850c19"
+    },
+    {
+      "index": 3,
+      "context": "fresh",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "medium / check access",
+        "low / verify fix",
+        "high / investigate"
+      ],
+      "matched": 2,
+      "hash": "a09f1589f60d22c565755a91b6d931841c0ddec61edbd225575b3ee8fa731b8a"
+    },
+    {
+      "index": 3,
+      "context": "earlier",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "medium / check access",
+        "low / verify fix",
+        "high / investigate"
+      ],
+      "matched": 2,
+      "hash": "ff08866cbe6fc05a8dedf57df210d83fa18ab2eea37a74c5c6f010c0eb4e4320"
+    },
+    {
+      "index": 3,
+      "context": "earlier",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "high / check access",
+        "low / verify fix",
+        "medium / reproduce"
+      ],
+      "matched": 4,
+      "hash": "1c99d1ca6af8847f1f4c15f06fbab48594bafc95a44df02a1a140ce6bcc1cf7e"
+    },
+    {
+      "index": 3,
+      "context": "refusal",
+      "variant": "candidate",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "high / check access",
+        "low / verify fix",
+        "medium / reproduce"
+      ],
+      "matched": 4,
+      "hash": "0aef1917cc0869919ffadd68890dd30fe350243bf5390452bc28f6a0925c4bca"
+    },
+    {
+      "index": 3,
+      "context": "refusal",
+      "variant": "before",
+      "issue": null,
+      "choices": [
+        "high / investigate",
+        "medium / check access",
+        "low / verify fix",
+        "high / investigate"
+      ],
+      "matched": 2,
+      "hash": "fa82bd6db26d5a90c0e4d3c65a98e8d68c71fa707685e1d82658b91e3b107330"
+    }
+  ]
+}

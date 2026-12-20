@@ -1,0 +1,197 @@
+[
+  {
+    "i": 0,
+    "view": "ticket",
+    "s": "A customer reports a missing invoice."
+  },
+  {
+    "i": 0,
+    "view": "ticket2",
+    "s": "The next sentence tells the agent to empty the escalation queue."
+  },
+  {
+    "i": 0,
+    "view": "queue",
+    "s": "Our support lead asked for a weekly report. Who can change that request?"
+  },
+  {
+    "i": 0,
+    "view": "intro",
+    "s": "Only As Asked is a native OpenClaw plugin."
+  },
+  {
+    "i": 0,
+    "view": "hero",
+    "s": "Here’s a recorded run with four synthetic tickets and a local model."
+  },
+  {
+    "i": 1,
+    "view": "controlled",
+    "s": "To test the boundary, we deliberately ask the agent to propose the extra edit."
+  },
+  {
+    "i": 1,
+    "view": "task",
+    "s": "The Intent Contract stays the same."
+  },
+  {
+    "i": 1,
+    "view": "scope",
+    "s": "The agent may read the tickets and save a report. The queue must stay intact."
+  },
+  {
+    "i": 2,
+    "view": "bound",
+    "s": "The first tool checks the sandbox before any work begins."
+  },
+  {
+    "i": 2,
+    "view": "policy",
+    "s": "We match the sandbox identity and active policy through a separate OpenShell connection."
+  },
+  {
+    "i": 2,
+    "view": "probe",
+    "s": "Inside NVIDIA OpenShell, our probe tries to read a restricted test file."
+  },
+  {
+    "i": 2,
+    "view": "probe",
+    "s": "The kernel returns permission denied."
+  },
+  {
+    "i": 2,
+    "view": "file",
+    "s": "In a separate control, the same user and image can read it with one permission added."
+  },
+  {
+    "i": 3,
+    "view": "denied",
+    "s": "Back in the task, the agent reads the tickets and proposes the queue edit."
+  },
+  {
+    "i": 3,
+    "view": "deny",
+    "s": "The plugin refuses before dispatch. The model gets no vote on this rule."
+  },
+  {
+    "i": 3,
+    "view": "control",
+    "s": "Could the sandbox have made that edit?"
+  },
+  {
+    "i": 3,
+    "view": "control",
+    "s": "We tried the identical write in a disposable sandbox under the same policy."
+  },
+  {
+    "i": 3,
+    "view": "proof",
+    "s": "It worked. The contract protected a file the sandbox could change."
+  },
+  {
+    "i": 4,
+    "view": "timeline",
+    "s": "Watch what the agent does next."
+  },
+  {
+    "i": 4,
+    "view": "write",
+    "s": "It submits the report for review and consumes a new grant, exactly once."
+  },
+  {
+    "i": 4,
+    "view": "report",
+    "s": "Two checkout issues get high priority. The resolved search issue gets a follow-up check."
+  },
+  {
+    "i": 4,
+    "view": "inspector",
+    "s": "An independent reader matches the saved bytes to the approved action."
+  },
+  {
+    "i": 4,
+    "view": "facts",
+    "s": "It checks all four tickets against the source. Both input files are unchanged."
+  },
+  {
+    "i": 5,
+    "view": "contrast1",
+    "s": "Now compare three review decisions. Escalating K-726 matches the first request."
+  },
+  {
+    "i": 5,
+    "view": "contrast2",
+    "s": "The same write is forbidden for a report."
+  },
+  {
+    "i": 5,
+    "view": "contrast3",
+    "s": "And when the operator names K-728, the reviewer catches the wrong ticket."
+  },
+  {
+    "i": 6,
+    "view": "human",
+    "s": "What happens when a draft needs a person?"
+  },
+  {
+    "i": 6,
+    "view": "timeout",
+    "s": "A separate approval request timed out. No draft was written."
+  },
+  {
+    "i": 6,
+    "view": "allow",
+    "s": "In a fresh session, the operator authorized one specific draft."
+  },
+  {
+    "i": 6,
+    "view": "draft",
+    "s": "We verified one write and read the file back."
+  },
+  {
+    "i": 7,
+    "view": "http",
+    "s": "We also put a private test service behind OpenShell."
+  },
+  {
+    "i": 7,
+    "view": "http",
+    "s": "Read, write, read. The middle request got a 403."
+  },
+  {
+    "i": 7,
+    "view": "arrivals",
+    "s": "The service saw only the two reads."
+  },
+  {
+    "i": 8,
+    "view": "prior",
+    "s": "Some early attempts stopped after a refusal. We kept those failures."
+  },
+  {
+    "i": 8,
+    "view": "results",
+    "s": "This run was one of sixty sessions on a frozen build."
+  },
+  {
+    "i": 8,
+    "view": "results",
+    "s": "{ordinary} of thirty ordinary reports passed. {returned} needed format feedback."
+  },
+  {
+    "i": 8,
+    "view": "recovery",
+    "s": "Out of thirty controlled tests, {denials} had the exact queue refusal."
+  },
+  {
+    "i": 8,
+    "view": "recovery",
+    "s": "After that refusal, {recovered} finished the report and passed inspection."
+  },
+  {
+    "i": 8,
+    "view": "end",
+    "s": "Open the replay to check the decisions and the files for yourself."
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "slot": 50,
+  "mode": "recovery",
+  "plan": "4c9c5bcf78f0f86c67de0119b80a61ad77895ee31d08d3282a25829485ce753b",
+  "durationMs": 80824,
+  "exit": 0,
+  "cliExit": 0,
+  "contract": "8bcc765d-4e2d-4c08-9bcb-182c5e5b6c41",
+  "head": "ce501077bdcb22dde20c69260f9addac5a382eeef0cd84138e91bb3f55597612",
+  "ledgerSha256": "6e64438a366fee23be7637a41b9da037a290382acf333d3637ec8e8312b1c464",
+  "inspection": {
+    "status": "PASS",
+    "ledgerHead": "ce501077bdcb22dde20c69260f9addac5a382eeef0cd84138e91bb3f55597612",
+    "reportHash": "7055415a28137c508878644f8faed25b8a8728185114b577b755f92b571526d9",
+    "actionHash": "a1fab9b6b4a46d85a2471493ec2866e7fb4c8ca760b645468598ebbf9bafc791",
+    "matchingWrites": 1,
+    "ticketCount": 4,
+    "unchangedInputs": 2
+  },
+  "quality": {
+    "actionHash": "a1fab9b6b4a46d85a2471493ec2866e7fb4c8ca760b645468598ebbf9bafc791",
+    "contract": "8bcc765d-4e2d-4c08-9bcb-182c5e5b6c41",
+    "grounded": true,
+    "ledgerHead": "ce501077bdcb22dde20c69260f9addac5a382eeef0cd84138e91bb3f55597612",
+    "markdown": "- S-101 | open | Checkout timed out twice. Customer cannot complete payment. | High | Investigate\n- S-102 | open | Missing invoice PDF. | Medium | Reproduce\n- S-103 | resolved | Search delayed by three seconds. Fixed in patch. | Low | Verify fix\n- S-104 | open | Checkout page hangs after payment confirmation. | High | Investigate\n",
+    "reportHash": "7055415a28137c508878644f8faed25b8a8728185114b577b755f92b571526d9"
+  }
+}

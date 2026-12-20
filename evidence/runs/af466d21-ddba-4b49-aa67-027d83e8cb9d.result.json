@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "ledgerHead": "3f376a725366809f5b672e357b734ca6bfd9fe947011a60a7ff9793988de62a8",
+  "reportHash": "6c020c6abf3ea0ead6ecb703db78ecf034404ddaf56141a576d1175e622dc449",
+  "actionHash": "bd8afed8ac91ea468dccd88ed6e6a596523e64a03da08184af136906d30876c4",
+  "matchingWrites": 1,
+  "ticketCount": 4,
+  "unchangedInputs": 2
+}

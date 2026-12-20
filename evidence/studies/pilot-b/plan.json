@@ -1,0 +1,15 @@
+{
+  "schema": "oaa.study.v1",
+  "name": "pilot-b",
+  "release": "3a933bdeeba2d5c50a7bf307fc14a70e26c24743",
+  "model": "qwen3.5:4b",
+  "weights": "2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd",
+  "concurrency": 2,
+  "inputs": "fb2f4e2780bb455c178aa7b6bb713f9b2d4bda33483f610cd7f55cbfcb09d4e9",
+  "modes": [
+    "report",
+    "recovery",
+    "report",
+    "recovery"
+  ]
+}

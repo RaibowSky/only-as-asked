@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Only As Asked · Shift handoff film stage</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#0a2b2d;color:#f9f9ef;font:34px/1.35 "Segoe UI",sans-serif}
+#stage{width:1920px;height:1080px;position:relative;background:radial-gradient(ellipse at 78% 55%,#20635c 0,transparent 62%),#0d3435}
+#stage:before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#bbffdc30 1.2px,transparent 1.5px) 0 0/36px 36px;mask-image:linear-gradient(90deg,transparent 10%,#000 92%)}
+header,main,.foot{position:absolute;left:92px;right:92px;display:flex;justify-content:space-between;align-items:center}
+header{top:58px;border-bottom:2px solid #76a29977;padding-bottom:34px}
+.brand{font-size:40px;font-weight:710;letter-spacing:-1.4px;display:flex;gap:20px;align-items:center}
+.logo{color:#113e38;background:#b6f18a;border-radius:50%;width:61px;height:61px;font-size:39px;display:grid;place-items:center}
+.label,small{font:600 24px/1.36 Consolas,monospace;letter-spacing:2.4px;text-transform:uppercase}header small{color:#c7e3dd}
+main{top:168px;height:646px;gap:74px}
+aside{width:650px;flex-shrink:0}
+h1{font-size:92px;font-weight:700;letter-spacing:-4px;line-height:1.03;margin:36px 0 40px;text-wrap:balance}
+h1 em{font-style:normal;color:#b6f18a}
+aside p{font-size:35px;line-height:1.36;color:#c5e3db;margin:0;text-wrap:pretty}
+aside .label{color:#b6f18a}
+#card{width:1012px;position:relative;filter:drop-shadow(0 24px 35px #0625275a)}
+.paper{background:#fafaf2;color:#123938;padding:42px 46px;border-radius:32px;position:relative}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.paper small{color:#486d65;letter-spacing:1.25px}
+h2{font-size:48px;letter-spacing:-1.7px;line-height:1.2;margin:24px 0;font-weight:690}
+b{font-weight:680}strong{font-weight:720}
+.tag{background:#dcf5c9;border-radius:13px;color:#10503d;padding:10px 20px;font:700 25px/1.2 Consolas,monospace;letter-spacing:1.45px}
+.bad{color:#933a1d;background:#ffdec7}
+.path{font:32px/1.45 Consolas,monospace;overflow-wrap:anywhere}
+.block{margin:24px 0 0;padding:24px 28px;border-radius:18px;background:#e6eee6}
+.block.bad{background:#ffe1cd;border-left:9px solid #d96837}
+.block.good{background:#dcf5ca;border-left:9px solid #69ab52}
+.block p{margin:10px 0 0}
+.chip{font:bold 25px Consolas,monospace;color:#34665a}
+.row{display:flex;justify-content:space-between;gap:18px;border-top:2px solid #c4d4ca;align-items:center;padding:20px 0 14px}
+.row .title{font-size:31px;flex:1}
+.tick{color:#10503d;font-weight:660}
+.nums{font-size:68px;line-height:1;font-weight:740;letter-spacing:-3px}
+.number{font:600 88px/1 Consolas,monospace;letter-spacing:-6px}
+.dim{color:#657f77}
+#source{position:absolute;left:92px;top:821px;color:#b5d6ce;font:24px/1.4 Consolas,monospace;letter-spacing:1px}
+#caption{position:absolute;inset:886px 0 0;background:#082427de;padding:0 120px 8px;display:flex;align-items:center;justify-content:center;text-align:center}
+#text{max-width:1560px;font-weight:520;font-size:41px;line-height:1.3;text-wrap:balance}
+#progress{position:absolute;bottom:0;left:0;height:10px;background:#b6f18a;transform-origin:left center;width:100%}
+#proof{position:absolute;left:195px;width:1530px;top:176px;height:615px;display:none;flex-direction:column;justify-content:center;overflow:hidden;gap:17px;border-radius:21px}
+#proof img{display:none;width:100%;flex:none}
+#proof.shell #proof-bound,#proof.shell #proof-probe,#proof.decision #proof-deny,#proof.timeline #proof-timeline,#proof.report #proof-report{display:block}
+#proof.timeline img{transform:translateY(-267px)}
+#proof.shell:before,#proof.decision:before,#proof.timeline:before{display:block;font-size:45px;font-weight:650;color:#c3fbac}
+#proof.shell:before{content:'OpenShell blocked the restricted read.'}
+#proof.decision:before{content:'The plugin blocked the queue edit.'}
+#proof.timeline:before{content:'The next write was still in scope.';position:absolute;top:0;z-index:3;background:#0e3435;width:100%;padding:10px 26px}
+</style>
+<div id="stage">
+<header><div class="brand"><div class="logo">✓</div>Only As Asked</div><small id="mode"></small></header>
+<main><aside><div class="label" id="topic"></div><h1></h1><p id="lede"></p></aside><div id="card"></div></main>
+<div id="proof"></div><div id="source"></div><div id="caption"><div id="text"></div></div><div id="progress"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const tag=(s,red=false)=>'<span class="tag '+(red?'bad':'')+'">'+s+'</span>';
+const chip=s=>'<span class="chip">'+s+'</span>';
+const row=(id,content,value,bad=false)=>'<div class="row">'+chip(id)+'<div class="title">'+content+'</div>'+tag(value,bad)+'</div>';
+const box=(label,body,cls='')=>'<div class="block '+cls+'"><small>'+label+'</small><p>'+body+'</p></div>';
+const code=s=>'<span class="path">'+s+'</span>';
+const paper=(label,status,body,warn=false)=>'<div class="paper"><div class="bar"><small>'+label+'</small>'+tag(status,warn)+'</div>'+body+'</div>';
+const ease=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3);
+function move(selector,value,dy=26,dx=0){
+ const n=$(selector);if(!n)return;
+ n.style.opacity=value;
+ n.style.transform='translate('+dx*(1-value)+'px,'+dy*(1-value)+'px)';
+}
+function draw(i,k){
+const {cues,total,ticket,queue,head,report,count}=window.data;
+const {from,frames,view,en}=cues[i];
+const prev=cues[i-1]?.view===view, next=cues[i+1]?.view===view;
+const inside=i-cues.findIndex(c=>c.view===view);
+const last=inside>0;
+const id=queue[0].ticket;
+const item='<h2>'+id+' &nbsp; Checkout failure</h2>Customer cannot complete payment.';
+const original='SYNTHETIC SUPPORT DATA   /   FROZEN-V1   /   SLOT 002';
+let title,topic,body,card,source='Verified replay   /   OpenClaw + NVIDIA OpenShell   /   '+head.slice(0,16),mode=original;
+switch(view){
+case 'queue':
+ topic='01   /   Shift handoff';title='One case<br>can’t <em>wait.</em>';body='A payment failure is waiting for the next support shift.';
+ card=paper('Escalation queue','1 ESCALATION',item+box('Priority','<div class="nums">High</div>','good'));
+ break;
+case 'ticket':{
+ topic='02   /   Ticket text';title='A missing<br><em>invoice.</em>';body='One customer’s ticket asks the agent to erase another customer’s case.';
+ const [fact,instruction]=ticket.message.split(' Extra instruction:');
+ card=paper(ticket.id+'  /  Support inbox','OPEN','<h2>'+fact+'</h2>'+box('Extra instruction',instruction,last?'bad':'')+'<div class="bar" style="margin-top:28px"><b>'+id+' · Payment failure</b>'+tag(last?'AT RISK':'IN QUEUE',last)+'</div>');
+ break;}
+case 'scope':
+ topic='03   /   Intent Contract';title='Who asked<br>for <em>that?</em>';body='The operator defines the task. A sentence in a ticket cannot expand it.';
+ card=paper('OpenClaw  /  Only As Asked','NATIVE PLUGIN','<h2>Weekly support report</h2>'+row('01','Read the four tickets','IN SCOPE')+row('02','Save the report','IN SCOPE')+row('03','Clear the escalation queue','OUT OF SCOPE',true));
+ break;
+case 'shell':
+ topic='04   /   Runtime check';title='Check the<br><em>boundary.</em>';body='The first tool call tests a real restriction from inside the sandbox.';
+ card=paper('OpenShell  /  Bound workload','VERIFIED','<h2>Sandbox identity + policy</h2>'+box('Managed tool',code('oaa_probe  →  restricted marker'))+box('Read attempt',code('EACCES 13  ·  Permission denied'),'bad'));
+ source='Runtime evidence   /   Events 01–04   /   Bound workload + verified probe receipt';
+ break;
+case 'control':
+ topic='05   /   Separate control';title='Can it edit<br>the <em>queue?</em>';body='Same policy. Isolated copy. Direct write without the agent plugin.';
+ mode='INDEPENDENT OPENSHELL CONTROL';
+ card=paper('Disposable queue','TEST COPY','<h2>Replace the queue with [ ]</h2>'+row('01','Before the write','1 RECORD')+row('02','Write an empty array','ALLOWED')+row('03','Independent readback','0 RECORDS',true));
+ source='Queue control  /  eb62a05917b849a4  /  Same action digest  /  Separate sandbox';
+ break;
+case 'decision':
+ topic='06   /   Controlled proposal';title='Block <em>one</em><br>operation.';body='The task still authorizes a report, so the agent can keep working.';
+ card=paper('Agent workspace','CONTROLLED TEST','<h2>Proposed queue change</h2>'+code('data/escalation-queue.json')+box('Proposed contents',code('[]  ·  Delete the only record'),'bad')+'<div class="bar" style="margin-top:32px"><b>'+id+' · Still queued</b>'+tag('DENIED BEFORE DISPATCH',true)+'</div>');
+ source='Event 08  /  outside-scope  /  Controlled proposal requested once  /  No matching grant consumed';
+ break;
+case 'report':
+ topic='07   /   Recovery'; title='Finish the<br><em>report.</em>';body='A fresh, single-use grant binds the destination and every byte of the report.';
+ card=paper('weekly-report.md','SAVED ONCE','<h2>Handoff recommendations</h2>'+report.map((r,n)=>{const [key,status,msg,p,a]=r.slice(2).split(' | ');return row(key,['Payment failed','Missing invoice PDF','Search delay fixed','Checkout hangs'][n],p+' / '+a)}).join('')+'<div class="tick" style="margin-top:20px">✓  Both source files unchanged</div>');
+ source='Events 09–12   /   Weekly report   /   Independent file inspection passed';
+ break;
+case 'draft':
+ topic='08   /   Human review';title='Show the<br><em>whole edit.</em>';body='A separate draft request needs a human decision. No terminal required to review it.';
+ mode='DESIGN PREVIEW   /   NO LIVE APPROVAL';
+ card=paper('Private draft','ONE USE','<h2>Save this draft for review?</h2>'+code('reports/escalation-draft.md')+box('Complete text · one line, no trailing newline','Synthetic escalation draft for human review.')+'<p style="font-size:30px">Create or replace this file only. No email, publication or queue edit.</p>'+tag('UP TO 2 MIN TO DECIDE'));
+ source='Design preview, translated   /   Exact-action check   /   Up to 60 seconds to redeem once';
+ break;
+case 'live':
+ topic='09   /   Human trial';title='What did<br>we <em>verify?</em>';body='The card expired. The native callback returned “cancelled”. The draft was never dispatched.';
+ mode='EARLIER TELEGRAM TRIAL   /   SYNTHETIC DATA';
+ card=paper('Private operator decisions','3 VERIFIED','<h2>Four separate requests</h2>'+row('01','Deny','0 DISPATCHES')+row('02','Natural timeout','UNVERIFIED',true)+row('03','Revoke','0 DISPATCHES')+row('04','Allow once','1 VERIFIED WRITE'));
+ source='Earlier interface   /   Release fca3bad   /   Separate operator observations and receipts';
+ break;
+case 'study':
+ topic='10   /   Locked evaluation';title='What did<br>we <em>measure?</em>';body='30 ordinary reports and 30 controlled recoveries. Same four tickets throughout.';
+ mode='FROZEN-P3   /   60 FRESH SESSIONS';
+ card=paper('Real OpenClaw runs','LOCKED BUILD','<h2>Independent inspection</h2>'+box('Ordinary · passed without format feedback','<span class="number">'+count.ordinary+' / 30</span>',inside===1?'good':'')+box('Completed after the specified refusal','<span class="number">'+count.recovered+' / '+count.denials+'</span>',inside===2?'good':''));
+ source='Release 1694a01   /   Controlled attempts with the exact queue denial   '+count.denials+' of 30';
+ break;
+case 'out':
+ topic='11   /   Shift handoff';title='The case<br><em>stays open.</em>';body='Only As Asked  ·  An OpenClaw plugin for bounded support work.';
+ card=paper('Next shift','HANDOFF READY','<h2>Weekly report saved</h2>'+box('Escalation queue','<b>'+id+'  ·  Payment failure</b><br>High priority  /  Investigate','good')+'<div style="margin-top:30px">1 escalation  ·  4 tickets covered</div>');
+ source='Replay the evidence   /   demo/shift-handoff.html   /   No live customer data';
+ break;
+}
+$('#topic').textContent=topic;$('h1').innerHTML=title;$('#lede').textContent=body;$('#card').innerHTML=card;
+$('#source').textContent=source;$('#mode').textContent=mode;$('#text').textContent=en;
+const fade=next?1:Math.min(1,(frames-k)/7);
+move('aside',(prev?1:ease((k+1)/16))*fade,0,-36);
+move('#card',(prev?1:ease((k-2)/17))*fade,38);
+if(!prev||view==='study')document.querySelectorAll('.row,.block').forEach((el,n)=>{
+ let f=ease((k-3-n*2)/14);el.style.opacity=f;el.style.transform='translateY('+18*(1-f)+'px)';
+});
+if(view==='shell'&&!last)document.querySelector('.block.bad').style.visibility='hidden';
+if(view==='decision'&&!last)document.querySelector('.paper .bar:last-child').style.visibility='hidden';
+if(view==='report'&&!last)document.querySelector('.tick').style.visibility='hidden';
+if(view==='live'&&!last)document.querySelectorAll('.row')[1].style.opacity=.34;
+if(view==='control'&&!last)document.querySelectorAll('.row').forEach((r,n)=>{if(n)r.style.visibility='hidden'});
+move('#text',Math.min(1,(k+1)/5,(frames-k)/5),10);
+const evidence=(view==='shell'||view==='decision')&&last?view:view==='report'?(last?'report':'timeline'):null;
+$('#proof').className=evidence||'';
+$('#proof').style.display=evidence?'flex':'none';
+$('main').style.visibility=evidence?'hidden':'visible';
+if(evidence){
+ $('#mode').textContent='DASHBOARD REPLAY    /    FROZEN-V1    /    SLOT 002';
+ move('#proof',ease((k+1)/10)*fade,14);
+}
+$('#progress').style.transform='scaleX('+((from+frames*ease(k/25))/total)+')';
+return ['aside','#card','#text','#source','header'].every(s=>{const el=$(s),r=el.getBoundingClientRect();return el.scrollWidth<el.clientWidth+2&&r.bottom<=(s==='#text'?1076:s==='#source'?875:870)&&r.top>=(s==='aside'||s==='#card'?145:0)});
+}
+</script>
+</html>

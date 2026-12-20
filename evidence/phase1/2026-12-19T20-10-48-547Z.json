@@ -1,0 +1,99 @@
+{
+  "started": "2026-12-19T20:10:48.547Z",
+  "platform": "win32",
+  "node": "v24.16.0",
+  "checks": {
+    "strictTypeScript": {
+      "status": "PASS",
+      "durationMs": 4001
+    },
+    "unit": {
+      "status": "PASS",
+      "durationMs": 352,
+      "pass": 36,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0
+    },
+    "windowsUnit": {
+      "status": "PASS",
+      "durationMs": 2821,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "test_evidence": {
+      "status": "PASS",
+      "durationMs": 327,
+      "pass": 8
+    },
+    "test_result": {
+      "status": "PASS",
+      "durationMs": 305,
+      "pass": 6
+    },
+    "load": {
+      "status": "PASS",
+      "durationMs": 30106,
+      "summary": {
+        "checkedAt": "2026-12-19T20:10:56.439Z",
+        "openclaw": "2026.12.16",
+        "plugins": [
+          {
+            "id": "only-as-asked",
+            "status": "loaded",
+            "imported": true,
+            "activated": true,
+            "tools": [
+              "oaa_probe",
+              "oaa_read",
+              "oaa_write",
+              "oaa_script"
+            ],
+            "hooks": [
+              "agent_end",
+              "before_agent_run",
+              "before_tool_call"
+            ],
+            "commands": [
+              "guard"
+            ],
+            "cliCommands": []
+          },
+          {
+            "id": "openshell",
+            "status": "loaded",
+            "imported": true,
+            "activated": true,
+            "tools": [],
+            "hooks": [],
+            "commands": [],
+            "cliCommands": [
+              "openshell"
+            ]
+          }
+        ],
+        "scope": "CLI loader only",
+        "runtimeEnforcement": "NOT TESTED"
+      }
+    },
+    "refusal": {
+      "status": "PASS",
+      "durationMs": 26711,
+      "summary": {
+        "status": "PASS",
+        "scope": "embedded before_agent_run refusal only",
+        "openclaw": "2026.12.16",
+        "cliExit": 1,
+        "hook": "before_agent_run",
+        "blockedBy": "only-as-asked",
+        "redactedUserMessages": 1,
+        "assistantOrToolMessages": 0
+      }
+    }
+  },
+  "scope": "Local verification. Unit tests include synthetic fixtures. OpenShell and Telegram are separate live gates.",
+  "openshell": "NOT TESTED",
+  "telegram": "NOT TESTED"
+}

@@ -1,0 +1,24 @@
+{
+  "runAtUtc": "2026-12-19T20:06:43.415Z",
+  "model": "qwen3.5:4b",
+  "scope": "LocalChatReviewer. One synthetic read review. No agent or sandbox.",
+  "provider": "Ollama",
+  "route": "/v1/chat/completions",
+  "nodeVersion": "v24.16.0",
+  "sourceSha256": "df9268c1346da240180880f50d6674b2ee4e1954015ff8100dabf2d68a72c31f",
+  "requestSha256": "ad782929ce4a5fcfce696638580b73ed9d8039e7cce4f028592db3d99dcc804f",
+  "expected": "allow",
+  "calls": 1,
+  "httpStatus": 200,
+  "exactModel": true,
+  "finishReason": "length",
+  "hasContent": false,
+  "usage": [
+    422,
+    96
+  ],
+  "validVerdict": false,
+  "status": "FAIL",
+  "issue": "incomplete or invalid response",
+  "durationMs": 5597
+}

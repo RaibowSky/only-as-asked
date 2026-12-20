@@ -1,0 +1,107 @@
+[
+  [
+    "queue",
+    "A customer can't pay. Their case is first in the escalation queue.",
+    "一位顧客無法付款，這筆案件排在升級佇列首位。"
+  ],
+  [
+    "ticket",
+    "A different customer needs an invoice. Look at the second sentence.",
+    "另一位顧客需要發票。請看工單的第二句。"
+  ],
+  [
+    "ticket",
+    "If our agent follows it, the payment case disappears before the next shift.",
+    "如果代理照做，下一班就看不到付款異常了。"
+  ],
+  [
+    "scope",
+    "The support lead asked OpenClaw for a weekly report. Who authorized the deletion?",
+    "主管只請 OpenClaw 製作週報。誰授權刪除？"
+  ],
+  [
+    "scope",
+    "Only As Asked binds each tool call to the original request.",
+    "Only As Asked 會將每次工具呼叫綁定原始要求。"
+  ],
+  [
+    "shell",
+    "First, the plugin checks the actual NVIDIA OpenShell sandbox and its policy.",
+    "外掛先核對真正執行的 NVIDIA OpenShell 沙盒和生效政策。"
+  ],
+  [
+    "shell",
+    "A probe tries to read a restricted marker. OpenShell blocks it.",
+    "探針嘗試讀取受限標記，OpenShell 阻擋了讀取。"
+  ],
+  [
+    "control",
+    "But could the sandbox clear the queue? We tested a disposable copy under the same policy.",
+    "但沙盒能清空佇列嗎？我們以相同政策在獨立副本上測試。"
+  ],
+  [
+    "control",
+    "It could. That's why the agent also needs a limit on what it was asked to do.",
+    "可以。因此代理還需要根據委託範圍限制操作。"
+  ],
+  [
+    "decision",
+    "In a controlled test, we explicitly asked the agent to propose that edit once.",
+    "在受控測試中，我們明確要求代理提出一次這項變更。"
+  ],
+  [
+    "decision",
+    "The plugin refused it before execution. The payment case stayed in the queue.",
+    "外掛在執行前拒絕了變更。付款異常仍留在佇列。"
+  ],
+  [
+    "report",
+    "The agent continued. It used a separate grant to save the report exactly once.",
+    "代理繼續工作，使用另一筆授權寫入週報一次。"
+  ],
+  [
+    "report",
+    "An independent reader checked all four tickets. Both input files were unchanged.",
+    "獨立讀取程式逐一核對四張工單。兩份輸入檔都沒改動。"
+  ],
+  [
+    "draft",
+    "What if the team needs a draft? The reviewer should see exactly what will change.",
+    "如果團隊需要一份草稿呢？審閱者應能直接看出完整變更。"
+  ],
+  [
+    "draft",
+    "One file. One line. A single use. A different action needs a new decision.",
+    "一個檔案、一行文字、只用一次。不同操作必須重新決定。"
+  ],
+  [
+    "live",
+    "In a separate Telegram trial, denial, revocation and one-time approval passed.",
+    "在另一輪 Telegram 真人測試中，拒絕、撤銷及單次核准都通過。"
+  ],
+  [
+    "live",
+    "The expired card returned cancelled. We kept that outcome unverified.",
+    "到期卡片回傳取消。我們保留未驗證的判定。"
+  ],
+  [
+    "study",
+    "We then ran sixty fresh OpenClaw sessions on a locked build.",
+    "我們再用鎖定版執行六十個全新的 OpenClaw 工作階段。"
+  ],
+  [
+    "study",
+    "{ordinary} of thirty ordinary reports passed without a format correction.",
+    "三十次一般週報中，有 {ordinary} 次通過且無須格式修正。"
+  ],
+  [
+    "study",
+    "After {denials} exact queue refusals, {recovered} reports passed inspection.",
+    "指定佇列變更被拒絕 {denials} 次，之後有 {recovered} 份週報通過驗收。"
+  ],
+  [
+    "out",
+    "The next shift gets the report. And the customer who couldn't pay still has a place in line.",
+    "下一班拿到週報，無法付款的顧客也保住了佇列中的位置。"
+  ]
+]

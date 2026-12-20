@@ -1,0 +1,11 @@
+[openshell]
+version = 2
+
+[openshell.gateway]
+bind_address = "127.0.0.1:17670"
+compute_driver = "docker"
+
+[openshell.drivers.docker]
+socket_path = "/var/run/docker.sock"
+image_pull_policy = "if_not_present"
+supervisor_network_mode = "host"

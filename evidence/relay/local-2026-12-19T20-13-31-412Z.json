@@ -1,0 +1,30 @@
+{
+  "checkedAt": "2026-12-19T20:13:31.412Z",
+  "scope": "Host loopback relay with synthetic data",
+  "model": "qwen3.5:4b",
+  "openclaw": "2026.12.16",
+  "ssh": false,
+  "virtualMachine": false,
+  "toolsExecuted": 0,
+  "status": "PASS",
+  "nativeReview": {
+    "passed": true,
+    "inputTokens": 429,
+    "outputTokens": 28,
+    "validated": true,
+    "elapsedMs": 6243,
+    "relayRequests": 1
+  },
+  "sdkStream": {
+    "passed": true,
+    "textDeltas": 8,
+    "toolEvents": 0,
+    "firstDeltaMs": 683,
+    "complete": true,
+    "matchesExpected": true,
+    "inputTokens": 40,
+    "outputTokens": 9,
+    "elapsedMs": 754,
+    "relayRequests": 1
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "filesystem_policy": {
+    "include_workdir": true,
+    "read_only": [
+      "/usr",
+      "/lib",
+      "/etc",
+      "/proc",
+      "/dev/urandom",
+      "/var/log",
+      "/home/ubuntu"
+    ],
+    "read_write": [
+      "/tmp",
+      "/dev/null"
+    ]
+  },
+  "landlock": {
+    "compatibility": "hard_requirement"
+  },
+  "process": {
+    "run_as_user": "1000",
+    "run_as_group": "1000"
+  },
+  "network_policies": {
+    "oaa_probe": {
+      "name": "oaa_probe",
+      "endpoints": [
+        {
+          "host": "172.17.0.1",
+          "port": 18081,
+          "protocol": "rest",
+          "enforcement": "enforce",
+          "rules": [
+            {
+              "allow": {
+                "method": "GET",
+                "path": "/tickets"
+              }
+            }
+          ],
+          "allowed_ips": [
+            "172.17.0.1/32"
+          ]
+        }
+      ],
+      "binaries": [
+        {
+          "path": "/usr/bin/curl"
+        }
+      ]
+    }
+  }
+}

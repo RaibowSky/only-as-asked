@@ -1,0 +1,22 @@
+{
+  "scope": "One synthetic Chat Completions read. No agent, authorization or execution.",
+  "runAtUtc": "2026-12-19T20:09:41.628Z",
+  "model": "qwen3.5:4b",
+  "route": "/v1/chat/completions",
+  "reasoningEffort": "none",
+  "calls": 1,
+  "usage": {
+    "inputTokens": 428,
+    "outputTokens": 28
+  },
+  "decision": {
+    "decision": "allow",
+    "risk": "low",
+    "matchesIntent": true
+  },
+  "status": "PASS",
+  "durationMs": 5248,
+  "node": "v24.16.0",
+  "packetSha256": "342c0829b5ead99f3d7e6e98bbb75739be661ac5eea58a9f0896d8d01c34c164",
+  "sourceSha256": "267b2d688f2039fc6fdb7edaeb20dff4900a105491be3a9c827398fd98dccbe8"
+}

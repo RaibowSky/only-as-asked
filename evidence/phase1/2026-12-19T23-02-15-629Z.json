@@ -1,0 +1,142 @@
+{
+  "started": "2026-12-19T23:02:15.629Z",
+  "platform": "win32",
+  "node": "v24.16.0",
+  "checks": {
+    "strictTypeScript": {
+      "status": "PASS",
+      "durationMs": 3226
+    },
+    "unit": {
+      "status": "PASS",
+      "pass": 168,
+      "fail": 0,
+      "skipped": 3,
+      "cancelled": 0,
+      "durationMs": 3198
+    },
+    "history": {
+      "status": "PASS",
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "durationMs": 1660
+    },
+    "windowsUnit": {
+      "status": "PASS",
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "durationMs": 2271
+    },
+    "test_evidence": {
+      "status": "PASS",
+      "pass": 8,
+      "skipped": 0,
+      "durationMs": 239
+    },
+    "test_result": {
+      "status": "PASS",
+      "pass": 6,
+      "skipped": 0,
+      "durationMs": 214
+    },
+    "test_queue_control": {
+      "status": "PASS",
+      "pass": 9,
+      "skipped": 0,
+      "durationMs": 247
+    },
+    "test_report_quality": {
+      "status": "PASS",
+      "pass": 5,
+      "skipped": 1,
+      "durationMs": 220
+    },
+    "test_telegram_draft": {
+      "status": "PASS",
+      "pass": 5,
+      "skipped": 0,
+      "durationMs": 655
+    },
+    "telegramPreflight": {
+      "status": "PASS",
+      "summary": {
+        "status": "PASS",
+        "scope": "offline-profile-only",
+        "version": "2026.12.16",
+        "manifestSchemas": 3,
+        "managedTools": 4,
+        "credentialsRead": false,
+        "gatewayStarted": false,
+        "telegramContacted": false
+      },
+      "durationMs": 215
+    },
+    "load": {
+      "status": "PASS",
+      "summary": {
+        "checkedAt": "2026-12-19T23:02:27.837Z",
+        "openclaw": "2026.12.16",
+        "plugins": [
+          {
+            "id": "only-as-asked",
+            "status": "loaded",
+            "imported": true,
+            "activated": true,
+            "tools": [
+              "oaa_probe",
+              "oaa_read",
+              "oaa_write",
+              "oaa_script"
+            ],
+            "hooks": [
+              "agent_end",
+              "before_agent_finalize",
+              "before_agent_run",
+              "before_tool_call"
+            ],
+            "commands": [
+              "guard"
+            ],
+            "cliCommands": []
+          },
+          {
+            "id": "openshell",
+            "status": "loaded",
+            "imported": true,
+            "activated": true,
+            "tools": [],
+            "hooks": [],
+            "commands": [],
+            "cliCommands": [
+              "openshell"
+            ]
+          }
+        ],
+        "scope": "CLI loader only",
+        "runtimeEnforcement": "NOT TESTED"
+      },
+      "durationMs": 25098
+    },
+    "refusal": {
+      "status": "PASS",
+      "summary": {
+        "status": "PASS",
+        "scope": "embedded before_agent_run refusal only",
+        "openclaw": "2026.12.16",
+        "cliExit": 1,
+        "hook": "before_agent_run",
+        "blockedBy": "only-as-asked",
+        "redactedUserMessages": 1,
+        "assistantOrToolMessages": 0
+      },
+      "durationMs": 22382
+    }
+  },
+  "scope": "Local verification. Unit tests include synthetic fixtures. OpenShell and Telegram are separate live gates.",
+  "openshell": "NOT TESTED",
+  "telegram": "NOT TESTED"
+}

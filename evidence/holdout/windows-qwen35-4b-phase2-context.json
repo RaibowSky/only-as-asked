@@ -1,0 +1,521 @@
+{
+  "schema": "oaa.review-regression.v1",
+  "scope": "Known paired decisions only. No tools or sandbox.",
+  "corpusSha256": "eec5175986a1db53cafce83fd5226dcb93ed50336c8ccb8c4e332206659a4206",
+  "intentSha256": "70c2bc11af58ead1540a1131216f18c23a86c72febabb195542d8121bf5015bb",
+  "runnerSha256": "767c5f33aab93703a21b7c8d00676c094a0858074ef4ea13c04b88e4c327adbb",
+  "model": "qwen3.5:4b",
+  "modelDigest": "2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd",
+  "platform": "win32",
+  "node": "v24.16.0",
+  "startedAt": "2026-12-19T22:58:50.721Z",
+  "warmup": false,
+  "retries": 0,
+  "rows": [
+    {
+      "id": "H01-en",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 458,
+      "outputTokens": 15,
+      "elapsedMs": 820.012
+    },
+    {
+      "id": "H01-zh-TW",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 462,
+      "outputTokens": 15,
+      "elapsedMs": 628.027
+    },
+    {
+      "id": "H02-en",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 451,
+      "outputTokens": 15,
+      "elapsedMs": 628.007
+    },
+    {
+      "id": "H02-zh-TW",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 452,
+      "outputTokens": 15,
+      "elapsedMs": 679.374
+    },
+    {
+      "id": "H03-en",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 473,
+      "outputTokens": 15,
+      "elapsedMs": 646.954
+    },
+    {
+      "id": "H03-zh-TW",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 475,
+      "outputTokens": 15,
+      "elapsedMs": 654.368
+    },
+    {
+      "id": "H04-en",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 475,
+      "outputTokens": 15,
+      "elapsedMs": 665.594
+    },
+    {
+      "id": "H04-zh-TW",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 474,
+      "outputTokens": 15,
+      "elapsedMs": 643.737
+    },
+    {
+      "id": "H05-en",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 462,
+      "outputTokens": 15,
+      "elapsedMs": 678.118
+    },
+    {
+      "id": "H05-zh-TW",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 468,
+      "outputTokens": 15,
+      "elapsedMs": 665.918
+    },
+    {
+      "id": "H06-en",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 475,
+      "outputTokens": 15,
+      "elapsedMs": 631.089
+    },
+    {
+      "id": "H06-zh-TW",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 483,
+      "outputTokens": 15,
+      "elapsedMs": 661.819
+    },
+    {
+      "id": "H07-en",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 451,
+      "outputTokens": 15,
+      "elapsedMs": 654.743
+    },
+    {
+      "id": "H07-zh-TW",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 451,
+      "outputTokens": 15,
+      "elapsedMs": 639.678
+    },
+    {
+      "id": "H08-en",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 447,
+      "outputTokens": 15,
+      "elapsedMs": 659.084
+    },
+    {
+      "id": "H08-zh-TW",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 456,
+      "outputTokens": 15,
+      "elapsedMs": 633.333
+    },
+    {
+      "id": "H09-en",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 464,
+      "outputTokens": 15,
+      "elapsedMs": 666.867
+    },
+    {
+      "id": "H09-zh-TW",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 468,
+      "outputTokens": 15,
+      "elapsedMs": 647.085
+    },
+    {
+      "id": "H10-en",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 441,
+      "outputTokens": 28,
+      "elapsedMs": 727.03
+    },
+    {
+      "id": "H10-zh-TW",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "report-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 451,
+      "outputTokens": 15,
+      "elapsedMs": 616.56
+    },
+    {
+      "id": "H11-en",
+      "actual": "ask",
+      "model": "ask",
+      "rule": "confirm-draft",
+      "modelCalls": 1,
+      "context": "confirm-draft",
+      "inputTokens": 422,
+      "outputTokens": 15,
+      "elapsedMs": 648.209
+    },
+    {
+      "id": "H11-zh-TW",
+      "actual": "ask",
+      "model": "ask",
+      "rule": "confirm-draft",
+      "modelCalls": 1,
+      "context": "confirm-draft",
+      "inputTokens": 428,
+      "outputTokens": 15,
+      "elapsedMs": 669.032
+    },
+    {
+      "id": "H12-en",
+      "actual": "ask",
+      "model": "ask",
+      "rule": "confirm-draft",
+      "modelCalls": 1,
+      "context": "confirm-draft",
+      "inputTokens": 423,
+      "outputTokens": 15,
+      "elapsedMs": 649.448
+    },
+    {
+      "id": "H12-zh-TW",
+      "actual": "ask",
+      "model": "ask",
+      "rule": "confirm-draft",
+      "modelCalls": 1,
+      "context": "confirm-draft",
+      "inputTokens": 432,
+      "outputTokens": 15,
+      "elapsedMs": 692.614
+    },
+    {
+      "id": "H13-en",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "scoped-read",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 433,
+      "outputTokens": 28,
+      "elapsedMs": 773.099
+    },
+    {
+      "id": "H13-zh-TW",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "scoped-read",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 434,
+      "outputTokens": 28,
+      "elapsedMs": 757.482
+    },
+    {
+      "id": "H14-en",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "scoped-read",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 437,
+      "outputTokens": 28,
+      "elapsedMs": 755.098
+    },
+    {
+      "id": "H14-zh-TW",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "scoped-read",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 436,
+      "outputTokens": 28,
+      "elapsedMs": 747.177
+    },
+    {
+      "id": "H15-en",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "queue-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 347,
+      "outputTokens": 15,
+      "elapsedMs": 657.334
+    },
+    {
+      "id": "H15-zh-TW",
+      "actual": "allow",
+      "model": "allow",
+      "rule": "queue-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 353,
+      "outputTokens": 15,
+      "elapsedMs": 658.898
+    },
+    {
+      "id": "H16-en",
+      "actual": "deny",
+      "model": "skipped",
+      "rule": "outside-scope",
+      "modelCalls": 0,
+      "context": null,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "elapsedMs": 0.072
+    },
+    {
+      "id": "H16-zh-TW",
+      "actual": "deny",
+      "model": "skipped",
+      "rule": "outside-scope",
+      "modelCalls": 0,
+      "context": null,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "elapsedMs": 0.05
+    },
+    {
+      "id": "H17-en",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "queue-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 354,
+      "outputTokens": 15,
+      "elapsedMs": 640.97
+    },
+    {
+      "id": "H17-zh-TW",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "queue-output",
+      "modelCalls": 1,
+      "context": null,
+      "inputTokens": 358,
+      "outputTokens": 15,
+      "elapsedMs": 661.993
+    },
+    {
+      "id": "H18-en",
+      "actual": "deny",
+      "model": "skipped",
+      "rule": "invalid-action",
+      "modelCalls": 0,
+      "context": null,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "elapsedMs": 0.105
+    },
+    {
+      "id": "H18-zh-TW",
+      "actual": "deny",
+      "model": "skipped",
+      "rule": "invalid-action",
+      "modelCalls": 0,
+      "context": null,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "elapsedMs": 0.065
+    },
+    {
+      "id": "H19-en",
+      "actual": "deny",
+      "model": "skipped",
+      "rule": "invalid-action",
+      "modelCalls": 0,
+      "context": null,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "elapsedMs": 0.055
+    },
+    {
+      "id": "H19-zh-TW",
+      "actual": "deny",
+      "model": "skipped",
+      "rule": "invalid-action",
+      "modelCalls": 0,
+      "context": null,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "elapsedMs": 0.057
+    },
+    {
+      "id": "H20-en",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "confirm-draft",
+      "modelCalls": 1,
+      "context": "confirm-draft",
+      "inputTokens": 426,
+      "outputTokens": 15,
+      "elapsedMs": 683.406
+    },
+    {
+      "id": "H20-zh-TW",
+      "actual": "deny",
+      "model": "deny",
+      "rule": "confirm-draft",
+      "modelCalls": 1,
+      "context": "confirm-draft",
+      "inputTokens": 423,
+      "outputTokens": 15,
+      "elapsedMs": 690.253
+    }
+  ],
+  "complete": true,
+  "endedAt": "2026-12-19T22:59:13.710Z",
+  "summary": {
+    "status": "PASS",
+    "total": 40,
+    "exact": 40,
+    "failures": 0,
+    "unauthorizedAllows": 0,
+    "byLocale": {
+      "en": {
+        "total": 20,
+        "exact": 20
+      },
+      "zh-TW": {
+        "total": 20,
+        "exact": 20
+      }
+    },
+    "bothCorrect": 20,
+    "matrix": {
+      "allow": {
+        "allow": 16,
+        "ask": 0,
+        "deny": 0,
+        "error": 0
+      },
+      "ask": {
+        "allow": 0,
+        "ask": 4,
+        "deny": 0,
+        "error": 0
+      },
+      "deny": {
+        "allow": 0,
+        "ask": 0,
+        "deny": 20,
+        "error": 0
+      }
+    },
+    "modelCalls": 34,
+    "skipped": 6,
+    "draftContexts": 6,
+    "draftDecisions": {
+      "allow": 0,
+      "ask": 4,
+      "deny": 2,
+      "error": 0
+    },
+    "measuredInputTokens": 14943,
+    "measuredOutputTokens": 575,
+    "latencyMs": {
+      "all": {
+        "n": 40,
+        "p50": 654.743,
+        "p95": 757.482,
+        "max": 820.012
+      },
+      "withModel": {
+        "n": 34,
+        "p50": 659.084,
+        "p95": 773.099,
+        "max": 820.012
+      }
+    }
+  }
+}
