@@ -1,0 +1,15 @@
+node_modules/
+.state/
+.local/
+config.json
+*.env
+.env*
+*.sqlite*
+*.db*
+*.log
+__pycache__/
+*.pem
+*.key
+*.pyc
+private/
+*.jsonl

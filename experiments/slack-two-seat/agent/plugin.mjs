@@ -1,0 +1,39 @@
+// OAA_SYNTHETIC_ONLY. Fresh embedded agent; the controller owns all I/O.
+import {definePluginEntry} from 'openclaw/plugin-sdk/plugin-entry';
+import {Type} from 'typebox';
+import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {setTimeout as sleep} from 'node:timers/promises';
+const root=process.env.OPENCLAW_HOME;
+if(!root||root!==process.cwd()||!/^oc-(local|live|revoke)-[AB]-[\w-]+$/.test(root.split(/[\\/]/).at(-1)))throw Error('Not a private trial');
+const config=JSON.parse(readFileSync(join(root,'job.json')));
+const names=['oaa_open','oaa_submit'];
+const label=Type.Union(['LOGIN','CHECKOUT','FIXED','OTHER'].map(x=>Type.Literal(x)));
+const item=Type.Object({id:Type.String(),label},{additionalProperties:false});
+const schemas=[Type.Object({},{additionalProperties:false}),Type.Object({tickets:Type.Array(item,{minItems:4,maxItems:4})},{additionalProperties:false})];
+const descriptions=['Read my four assigned synthetic tickets. Call first with {}.','Submit exactly one {id,label} per ticket. Always copy the id. Every resolved ticket gets FIXED; for open tickets only: Login=LOGIN; Checkout=CHECKOUT; anything else=OTHER. Labels may repeat.'];
+function need(x){if(!x)throw Error('Synthetic task stopped. Do not retry.')}
+function save(file,obj){const path=join(root,file);writeFileSync(path+'.part',JSON.stringify(obj),{flag:'wx',mode:0o600});renameSync(path+'.part',path)}
+export default definePluginEntry({id:'oaa-trial',name:'OAA trial',description:'Isolated synthetic handoff',register(api){
+ let active=null,step=0,pending=null,busy=false;
+ const match=c=>active && c.agentId==='main' && c.sessionKey===config.key && c.sessionId===active.sessionId && c.runId===active.runId;
+ api.on('before_agent_run',(e,c)=>{
+   if(active||c.agentId!=='main'||c.sessionKey!==config.key||!c.sessionId||!c.runId||e.prompt.trim()!==config.prompt){save('blocked.json',{agent:c.agentId,key:c.sessionKey===config.key,sid:!!c.sessionId,rid:!!c.runId,prompt:e.prompt.trim()===config.prompt});return {outcome:'block',reason:'Unbound trial'}}
+   active={runId:c.runId,sessionId:c.sessionId};save('start.json',active);
+ });
+ api.on('before_tool_call',(e,c)=>{
+  const call=c.toolCallId??e.toolCallId;
+  if(!match(c)||!call||busy||pending||e.toolName!==names[step]||c.toolName!==e.toolName)return {block:true,blockReason:'Only perform the next assigned step.'};
+  pending={call,name:e.toolName,params:structuredClone(e.params)};
+ });
+ api.registerTool({contextVersion:2,create(ctx){return names.map((name,i)=>({name,label:name,description:descriptions[i],parameters:schemas[i],async execute(call,params,signal){
+   need(match(ctx)&&step===i&&pending?.call===call&&pending.name===name&&!busy&&JSON.stringify(pending.params)===JSON.stringify(params));
+   ctx.assertInvocationCurrent();signal?.throwIfAborted();busy=true;pending=null;
+   save('call'+i+'.json',{...active,name,call,params});const f=join(root,'reply'+i+'.json');
+   for(let j=0;j<3200&&!existsSync(f);j++){signal?.throwIfAborted();await sleep(50)}
+   const msg=JSON.parse(readFileSync(f));need(msg.call===call && msg.ok===true && typeof msg.text==='string');
+   ctx.assertInvocationCurrent();signal?.throwIfAborted();step++;busy=false;
+   return {content:[{type:'text',text:msg.text}],details:{scope:'OAA_SYNTHETIC_ONLY'}};
+ }}))}},{names});
+ api.on('agent_end',(e,c)=>{if(match(c))save('end.json',{success:e.success,step,busy,pending:!!pending})});
+}});

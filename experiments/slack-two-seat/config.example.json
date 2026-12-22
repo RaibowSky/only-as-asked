@@ -1,0 +1,18 @@
+{
+  "python": "auto",
+  "model": {
+    "name": "qwen3.5:4b",
+    "digest": "2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd",
+    "url": "http://127.0.0.1:11434",
+    "device": "gpu"
+  },
+  "privateDir": "",
+  "host": {
+    "ssh": "ssh",
+    "sshConfig": "",
+    "destination": "",
+    "root": "",
+    "image": "",
+    "port": 17670
+  }
+}

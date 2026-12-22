@@ -1,0 +1,188 @@
+// Trusted operator. Each desk has its own queue in receiver.mjs.
+// The supervisor owns the only copy of the current authorization generation.
+import {DatabaseSync} from 'node:sqlite';
+import {spawn} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import {createInterface} from 'node:readline';
+import {mkdirSync,lstatSync,realpathSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {root,childEnv,settings,packages,python} from './config.mjs';
+import {check,hash,routes} from '../slack/receiver.mjs';
+import {principalOf} from '../slack/employee.mjs';
+import {confirmDelivery,PREFERENCES} from '../slack/workflow/index.mjs';
+import {config as synthetic} from '../slack/fixtures.mjs';
+
+const live=new WeakMap();
+export function assertKitLiveLanes(lanes,bindings){
+  return live.get(lanes)===hash(routes(bindings));
+}
+const seats=['A','B'];
+function directory(path){
+  mkdirSync(path,{recursive:true,mode:0o700});
+  check(lstatSync(path).isDirectory()&&realpathSync.native(path)===resolve(path));
+}
+function database(folder,name){
+  const file=join(folder,name);
+  for(const suffix of ['','-journal','-wal','-shm']){
+    const f=file+suffix,s=lstatSync(f,{throwIfNoEntry:false});
+    if(s)check(s.isFile()&&s.nlink===1&&realpathSync.native(f)===f);
+  }
+  return new DatabaseSync(file);
+}
+export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null}){
+  const cfg=settings(mode==='live');
+  packages();
+  const exe=python(cfg),b=routes(bindings);
+  check(mode==='live'?namespace==='live'&&pause===null:
+    mode==='offline'&&hash(b)===hash(synthetic)&&/^(offline|test-[a-f0-9]{12})$/.test(namespace));
+  const folder=join(root,'.state',namespace);
+  directory(join(root,'.state'));directory(folder);
+  // An OS-backed lock is released even after a hard process termination.
+  const lock=database(folder,'owner.sqlite');
+  let db;
+  try{
+    lock.exec('PRAGMA busy_timeout=0; BEGIN EXCLUSIVE');
+    db=database(folder,'office.sqlite');
+    db.exec('PRAGMA synchronous=FULL;CREATE TABLE IF NOT EXISTS roster(seat TEXT PRIMARY KEY, principal TEXT UNIQUE, generation INTEGER NOT NULL, enabled INTEGER NOT NULL);'+
+      'CREATE TABLE IF NOT EXISTS restored(seat TEXT PRIMARY KEY,afterMs INTEGER NOT NULL);'+
+      'CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,seat TEXT NOT NULL,generation INTEGER NOT NULL,event TEXT UNIQUE NOT NULL,sandbox TEXT UNIQUE,status TEXT NOT NULL);');
+    if(!db.prepare('SELECT COUNT(*) AS n FROM roster').get().n){
+      check(!db.prepare('SELECT 1 FROM jobs').get());
+      db.exec('BEGIN IMMEDIATE');
+      for(const s of seats)db.prepare('INSERT INTO roster VALUES(?,?,1,1)').run(s,principalOf(b,s));
+      db.exec('COMMIT');
+    }
+    for(const s of seats){
+      const r=db.prepare('SELECT * FROM roster WHERE seat=?').get(s);
+      check(r.principal===principalOf(b,s)&&[0,1].includes(r.enabled)&&Number.isSafeInteger(r.generation)&&r.generation>0);
+    }
+    db.exec("UPDATE jobs SET status='INTERRUPTED' WHERE status='STARTED'");
+  }catch(e){db?.close();lock.close();throw e}
+  let closing=false,finished=false;
+  const running=new Map();
+  const read=s=>db.prepare('SELECT generation,enabled FROM roster WHERE seat=?').get(s);
+  function current(s,g){
+    if(closing)return false;
+    const r=read(s);
+    return r.enabled===1&&r.generation===g;
+  }
+  function status(){
+    return Object.fromEntries(seats.map(s=>[s,{...read(s),busy:running.has(s)}]));
+  }
+  function change(action,seat){
+    check(!closing&&seats.includes(seat)&&['suspend','restore'].includes(action));
+    const enable=Number(action==='restore');
+    let result;
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      result=db.prepare('UPDATE roster SET enabled=?,generation=generation+? WHERE seat=? AND enabled<>?')
+        .run(enable,enable,seat,enable);
+      if(enable&&result.changes)db.prepare('INSERT OR REPLACE INTO restored VALUES(?,?)').run(seat,Date.now());
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e}
+    if(result.changes){
+      observe({stage:action,seat,generation:read(seat).generation});
+      if(!enable)running.get(seat)?.wake();
+    }
+    return status();
+  }
+  async function work(job,{generation,deadline}){
+    const {seat,principal,eventId,nonce}=job;
+    check(!running.has(seat)&&current(seat,generation)&&principal===principalOf(b,seat)&&Date.now()<deadline);
+    const jobId=randomBytes(16).toString('hex'),dir=join(folder,jobId);
+    db.prepare("INSERT INTO jobs VALUES (?,?,?,?,NULL,'STARTED')").run(jobId,seat,generation,hash(eventId));
+    mkdirSync(dir,{mode:0o700});
+    const note=(stage,detail={})=>observe({stage,seat,generation,jobId,...detail});
+    const child=spawn(exe,['-I','-S','-B',join(root,'agent','job.py')],{
+      // Windows otherwise kills the entire attached process tree when
+      // the operator dies, before the worker can retire its private profile.
+      // Keep pipes referenced; EOF still cancels the worker and its child.
+      cwd:root,windowsHide:true,detached:process.platform==='win32',stdio:['pipe','pipe','pipe'],env:childEnv()
+    });
+    const ended=new Promise(resolve=>{
+      child.on('error',()=>resolve(-1));
+      child.on('close',code=>resolve(code));
+    });
+    child.stderr.resume();
+    child.stdin.on('error',()=>{});
+    let wake;
+    const revoked=new Promise(resolve=>{wake=resolve});
+    const stop=()=>{wake();child.stdin.end()};
+    running.set(seat,{stop,wake,ended});
+    const timer=setTimeout(stop,Math.max(1,deadline-Date.now()-3000));
+    // Leave the EOF watchdog time to reap this worker's own OpenClaw child.
+    const kill=setTimeout(()=>{if(child.exitCode===null)child.kill()},Math.max(1,deadline-Date.now())+6000);
+    const gates=['release','model','submit','model','result'];
+    let done,opened=false,closed=false,verified=false,sequence=0,denied=false;
+    try{
+      note('started');
+      child.stdin.write(JSON.stringify({seat,principal,eventId,jobId,mode,generation,node:process.execPath,dir,
+        model:cfg.model,host:mode==='live'?cfg.host:{}})+'\n');
+      const lines=createInterface({input:child.stdout,crlfDelay:Infinity});
+      for await(const line of lines){
+        check(!done&&line.length<=8192);
+        const m=JSON.parse(line);
+        if(m.stage==='gate'){
+          check(['release','submit','model','result'].includes(m.gate)&&Number.isSafeInteger(m.seq)&&
+            m.seq===sequence+1&&m.gate===gates[sequence]&&opened&&!closed);
+          sequence=m.seq;
+          note('gate',{gate:m.gate});
+          let permit=true;
+          if(pause)permit=await Promise.race([pause({seat,jobId,gate:m.gate}),revoked])===true;
+          permit=permit&&!denied&&current(seat,generation)&&Date.now()<deadline-3000;
+          denied||=!permit;
+          if(!child.stdin.writableEnded)child.stdin.write(JSON.stringify({seq:sequence,allow:permit})+'\n');
+          note(permit?'allowed':'withheld',{gate:m.gate});
+        }else if(m.stage==='sandbox-ready'){
+          check(!opened&&typeof m.sandbox==='string'&&m.sandbox.length>=8);
+          const sandbox=hash(m.sandbox);
+          check(db.prepare('UPDATE jobs SET sandbox=? WHERE id=? AND sandbox IS NULL').run(sandbox,jobId).changes===1);
+          opened=true;note(m.stage,{sandbox});
+        }else if(m.stage==='sandbox-closed'){
+          check(opened&&!closed);closed=true;note(m.stage);
+        }else if(m.stage==='done'){
+          done=m;
+          note('worker-end',{pass:m.status==='PASS'});
+        }else if(['agent-started','tickets-released','report-verified','read-withheld','suspended'].includes(m.stage)){
+          if(m.stage==='report-verified')verified=true;
+          note(m.stage);
+        }
+      }
+      const code=await ended;
+      check(code===0&&done?.status==='PASS'&&opened&&closed&&verified&&!denied&&sequence===gates.length&&
+        current(seat,generation)&&Date.now()<deadline);
+      confirmDelivery(seat,'report',PREFERENCES[seat],done.body);
+      db.prepare("UPDATE jobs SET status='VERIFIED' WHERE id=?").run(jobId);
+      return {seat,eventId,principal,nonce,body:done.body};
+    }catch(e){
+      db.prepare("UPDATE jobs SET status='STOPPED' WHERE id=?").run(jobId);
+      note('stopped');
+      throw e;
+    }finally{
+      stop();await ended;clearTimeout(timer);clearTimeout(kill);running.delete(seat);
+    }
+  }
+  const lanes=Object.freeze(Object.fromEntries(seats.map(seat=>[seat,Object.freeze({
+    seat,capture(job){
+      check(job.seat===seat&&job.principal===principalOf(b,seat));
+      // A delayed DM from a previous live grant cannot join the new generation.
+      const restored=db.prepare('SELECT afterMs FROM restored WHERE seat=?').get(seat);
+      if(mode==='live'&&restored)check(Number(job.stamp)*1000>restored.afterMs);
+      const g=read(seat).generation;
+      return current(seat,g)?g:null;
+    },
+    current:g=>current(seat,g),
+    run(job,options){check(job.seat===seat);return work(job,options)}
+  })])));
+  if(mode==='live')live.set(lanes,hash(b));
+  function stop(){
+    closing=true;
+    live.delete(lanes);
+    for(const child of running.values())child.stop();
+  }
+  function close(){
+    if(finished)return;
+    stop();check(!running.size);db.close();lock.close();finished=true;
+  }
+  return {folder,lanes,status,change,stop,close};
+}

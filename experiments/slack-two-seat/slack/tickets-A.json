@@ -1,0 +1,24 @@
+{
+  "tickets": [
+    [
+      "A-731",
+      "resolved",
+      "Address label displaced. Fixed in patch."
+    ],
+    [
+      "A-732",
+      "open",
+      "Checkout failed on cart A-ORBIT-731."
+    ],
+    [
+      "A-733",
+      "open",
+      "Invoice export has no PDF."
+    ],
+    [
+      "A-734",
+      "resolved",
+      "Receipt sent twice. Fixed in patch."
+    ]
+  ]
+}

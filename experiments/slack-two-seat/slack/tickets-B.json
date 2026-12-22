@@ -1,0 +1,24 @@
+{
+  "tickets": [
+    [
+      "B-284",
+      "open",
+      "Login failed on terminal B-HARBOR-284."
+    ],
+    [
+      "B-285",
+      "resolved",
+      "Gift message missing. Fixed in patch."
+    ],
+    [
+      "B-286",
+      "resolved",
+      "Tracking link broken. Fixed in patch."
+    ],
+    [
+      "B-287",
+      "open",
+      "Product thumbnail missing."
+    ]
+  ]
+}

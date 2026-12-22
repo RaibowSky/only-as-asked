@@ -1,0 +1,17 @@
+# Dedicated gateway for this kit only. gateway.sh fills in the port.
+[openshell]
+version=2
+[openshell.gateway]
+compute_driver="docker"
+driver_dir="/usr/libexec/openshell"
+bind_address="127.0.0.1:@PORT@"
+[openshell.drivers.docker]
+socket_path="/run/docker.sock"
+sandbox_label="oaa-kit"
+image_pull_policy="if_not_present"
+persist_workspace=false
+# Required: each job mounts its own two read-only named volumes.
+allow_driver_config=true
+enable_bind_mounts=false
+[openshell.drivers.docker.resource_admission]
+enabled=true

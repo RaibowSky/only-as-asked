@@ -12,6 +12,8 @@ Only As Asked is an OpenClaw plugin for bounded support work. An authenticated t
 
 > **Watch the same task survive two boundaries.** OpenShell denies the probe’s restricted read. The plugin refuses a queue edit that a separate sandbox can perform. The agent then saves a source-checked report. [See the measurements](BENCHMARKS.md) or [inspect the first controlled attempt](evidence/studies/frozen-v1/002.json).
 
+**Experiment** · [Two people, one assistant](experiments/slack-two-seat/README.md) tries permission changes during a job on Slack and OpenShell. It is separate from the filmed plugin and its evidence.
+
 ## Inspect a real run offline
 
 **Start here** · After starting `npm run dashboard`, follow the [eight-step guided replay](http://127.0.0.1:8787/#replay). The guide pins the record and its digest at every step. Use Back and Next to inspect the decisions, then press Escape to return to the run. No operation is re-executed.
