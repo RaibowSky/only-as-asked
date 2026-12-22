@@ -1,6 +1,6 @@
 #!/bin/bash
 # One dedicated loopback gateway under ./home. Never touches another gateway.
-# usage: bash gateway.sh start PORT [MAX_SECONDS] | people | stop | status
+# usage: bash gateway.sh start PORT [MAX_SECONDS] | stop | status
 set -euo pipefail
 umask 077
 cd "$(dirname "$(readlink -f "$0")")"
@@ -12,7 +12,6 @@ export OPENSHELL_GATEWAY_CONFIG=$HOME/gateway.toml OPENSHELL_LOCAL_TLS_DIR=$HOME
 export OPENSHELL_TLS_CERT=$OPENSHELL_LOCAL_TLS_DIR/server/tls.crt OPENSHELL_TLS_KEY=$OPENSHELL_LOCAL_TLS_DIR/server/tls.key OPENSHELL_TLS_CLIENT_CA=$OPENSHELL_LOCAL_TLS_DIR/ca.crt
 export PATH=/usr/local/bin:/usr/bin:/usr/libexec/openshell:/bin
 mine(){ local p; p=$(cat "$HOME/gateway.pid" 2>/dev/null) && [[ $p =~ ^[0-9]+$ && $(readlink "/proc/$p/cwd" 2>/dev/null) == "$root" ]] && tr '\0' ' ' <"/proc/$p/cmdline" | grep -q -- '--name oaa-kit '; }
-people(){ local w; for w in $(python3 -I -B contract.py workspaces);do openshell --gateway openshell workspace list --output json | grep -q "\"$w\"" || openshell --gateway openshell workspace create --name "$w";done; }
 case ${1:-} in
 start)
  port=${2:?port}; limit=${3:-0}; [[ $port =~ ^[0-9]{4,5}$ && $limit =~ ^[0-9]+$ ]]
@@ -30,10 +29,8 @@ start)
  for i in {1..30};do [[ -n $(ss -ltnH "sport = :$port") ]] && break;sleep 1;done
  pgrep -f -- "^openshell-gateway --name oaa-kit .*--port $port " >"$HOME/gateway.pid"; mine
  openshell gateway list --output json | grep -q '"openshell"' || openshell gateway add "https://127.0.0.1:$port" --local --name openshell
- people
- openshell --gateway openshell workspace list; echo "ready on $port";;
+ echo "ready on $port";;
 stop) mine; kill "$(cat "$HOME/gateway.pid")"; for i in {1..20};do mine || break;sleep .5;done; ! mine; rm "$HOME/gateway.pid"; echo stopped;;
-people) mine; export OPENSHELL_GRPC_ENDPOINT=https://$(sed -n 's/.*"\(127\.0\.0\.1:[0-9]*\)".*/\1/p' "$HOME/gateway.toml" | head -1); people; echo 'everybody has a workspace';;
 status) if mine;then echo running;else echo stopped;fi;;
-*) echo 'usage: bash gateway.sh start PORT [MAX_SECONDS] | people | stop | status'; exit 2;;
+*) echo 'usage: bash gateway.sh start PORT [MAX_SECONDS] | stop | status'; exit 2;;
 esac

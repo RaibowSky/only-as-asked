@@ -1,7 +1,7 @@
 {
   "display_information": {
     "name": "Own Desk",
-    "description": "One office, one assistant, a private desk for each person (test data only)"
+    "description": "One office, a private desk and a personal assistant for each person (test data only)"
   },
   "features": {
     "app_home": {
@@ -19,6 +19,7 @@
       "bot": [
         "im:history",
         "im:read",
+        "im:write",
         "users:read",
         "chat:write"
       ]
@@ -32,6 +33,9 @@
     },
     "org_deploy_enabled": false,
     "socket_mode_enabled": true,
-    "token_rotation_enabled": false
+    "token_rotation_enabled": false,
+    "interactivity": {
+      "is_enabled": true
+    }
   }
 }

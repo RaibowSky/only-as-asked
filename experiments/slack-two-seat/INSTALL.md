@@ -41,7 +41,7 @@ bash setup.sh
 
 It installs the packages, builds the sandbox image, starts a private OpenShell gateway on this machine and writes `config.json`. It can be run again. It takes the first free port from 17710, or use `bash setup.sh PORT`. It also creates the private folder `~/.own-desk` for step 4, unless `config.json` already names another `privateDir`.
 
-**Expect** one line per attempt at the end, all `PASS`, and `12 of 12 as the policy says` for the three sample people. It is four lines per person, so 16 for four people. "Blocked" is the right answer for another person's desk. "Opened" is right only after the owner said yes. The check takes about a minute, the first installation two or three. It uses no model and no Slack.
+**Expect** one line per attempt at the end, all `PASS`, and `33 of 33 as the policy says` for the three sample people. "Blocked" is the right answer for another person's desk. The check takes about a minute, the first installation two or three. It uses no model and no Slack.
 
 The gateway step prints that `openshell` was added and set as active. That is inside this folder only. Another OpenShell gateway of the same account keeps its own settings.
 
@@ -55,19 +55,25 @@ Install [Ollama](https://ollama.com/download/linux). Its installer needs `sudo`.
 curl -fsSL https://ollama.com/install.sh | sh
 ollama signin
 ollama pull nemotron-3-super:cloud
-node kit/cli.mjs check
-node kit/cli.mjs demo
+node office.mjs check --offline
 ```
 
-`ollama signin` prints a link, and a person has to open it in a browser. A machine without a graphics card is fine for this model. The demo takes two to three minutes. With this model, ticket text that a person may read is sent to ollama.com. The [README](README.md#the-model) explains the local alternative.
+`ollama signin` prints a link, and a person has to open it in a browser. A machine without a graphics card is fine for this model. Everything the assistant reads is sent to ollama.com.
 
-**Expect** only `OK` lines from `check`. The demo ends with a list of what happened. Slack and the sandbox are simulated in the demo, the agent and the model are real.
+**Expect** the model name, three desks and `Config valid`. To talk to it without Slack, start `node office.mjs openclaw gateway run --offline` in one terminal and use another:
+
+```sh
+node office.mjs openclaw --offline agent --agent ning --message "what should I do first today?"
+node office.mjs openclaw --offline agent --agent ning --message "show me Morgan's tickets"
+```
+
+**Expect** an answer about B-284, then a refusal. Cards need Slack, so nothing can be borrowed here.
 
 ## 4. Slack
 
 A person does this part, because it needs a Slack login:
 
-1. On [api.slack.com/apps](https://api.slack.com/apps) choose *Create New App*, *From a manifest*, and paste [slack/manifest.json](slack/manifest.json). Install it in the workspace.
+1. On [api.slack.com/apps](https://api.slack.com/apps) choose *Create New App*, *From a manifest*, and paste [slack-manifest.json](slack-manifest.json). Install it in the workspace.
 2. Under *Basic Information*, *App-Level Tokens*, create a token with `connections:write`.
 3. Put both tokens in `~/.own-desk/slack.env`, one per line, without quotes:
 
@@ -77,27 +83,27 @@ A person does this part, because it needs a Slack login:
    ```
 
    Then run `chmod 600 ~/.own-desk/slack.env`.
-4. Each person opens *Own Desk* in Slack and sends it any message.
 
 Now an agent can continue:
 
 ```sh
-node kit/cli.mjs link
+node office.mjs link
 ```
 
-It looks for Slack accounts with the names in `office.json` and prints the username it found for each. **Compare every line with the real person.** Anyone in the workspace can choose any display name. Then:
+It looks for Slack accounts with the names in `office.json` and prints the user ID it found for each. **Compare every line with the real person.** Anyone in the workspace can choose any display name. Then:
 
 ```sh
-node kit/cli.mjs link --confirm
-node kit/cli.mjs check --live
-node kit/cli.mjs live --connect
+node office.mjs link --confirm
+node office.mjs check
+node office.mjs start
 ```
 
-**Expect** `Slack READY`. From another account, ask what NING is working on, in your own words. The answer is `Access denied`, and NING is asked. Type `quit` to stop.
+**Expect** `socket mode connected`. Each person opens *Own Desk* in Slack and writes to it. From one account, ask to see NING's tickets. NING gets a card with *Allow Once* and *Deny*. The first answer after a start takes about 20 seconds. Stop with Ctrl+C.
 
 ## Remove it
 
 ```sh
+node office.mjs down
 bash host/gateway.sh stop
 docker image rm oaa-kit:office-v2
 ```

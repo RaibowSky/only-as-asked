@@ -1,7 +1,7 @@
 {
-  "name": "only-as-asked-slack",
-  "version": "0.1.0",
-  "description": "Shared-office Slack experiment with local OpenClaw and a separate OpenShell host",
+  "name": "own-desk",
+  "version": "1.0.0",
+  "description": "A shared office on Slack: one OpenClaw agent and one OpenShell sandbox for each person",
   "type": "module",
   "private": true,
   "license": "MIT",
@@ -9,20 +9,14 @@
     "node": ">=24.16.0 <25 || >=26.1.0"
   },
   "scripts": {
-    "test": "node --test \"slack/*.test.mjs\" slack/workflow/workflow.test.mjs slack/workflow/report.test.mjs",
-    "check": "node kit/cli.mjs check",
-    "demo": "node kit/cli.mjs demo",
-    "test:acceptance": "node tests/acceptance.mjs"
-  },
-  "devDependencies": {
-    "@openclaw/openshell-sandbox": "2026.12.16",
-    "@openclaw/slack": "2026.12.16",
-    "@types/node": "24.12.0",
-    "openclaw": "2026.12.16",
-    "prettier": "3.6.2",
-    "typescript": "6.0.3"
+    "test": "node --test \"tests/*.test.mjs\"",
+    "start": "node office.mjs start",
+    "check": "node office.mjs check",
+    "prove": "node office.mjs prove"
   },
   "dependencies": {
+    "@openclaw/slack": "2026.12.16",
+    "openclaw": "2026.12.16",
     "typebox": "1.4.5"
   }
 }

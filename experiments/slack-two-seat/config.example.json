@@ -1,18 +1,13 @@
 {
-  "python": "auto",
+  "privateDir": "/absolute/path/outside/this/folder",
   "model": {
     "name": "nemotron-3-super:cloud",
-    "digest": "c6398e09afd407f9988333b6e48629c0afb143c1116f5f79e877552b68a684e4",
-    "url": "http://127.0.0.1:11434",
-    "device": "cloud"
+    "url": "http://127.0.0.1:11434"
   },
-  "privateDir": "",
   "host": {
     "ssh": "ssh",
     "sshConfig": "",
-    "destination": "",
-    "root": "",
-    "image": "",
-    "port": 17670
+    "destination": "office-host",
+    "root": "/home/me/own-desk/host"
   }
 }

@@ -10,7 +10,7 @@ port=${1:-}; image=oaa-kit:office-v2
 say(){ printf '\n== %s\n' "$*"; }
 stop(){ printf 'STOP  %s\n' "$*" >&2; exit 1; }
 say '1/6 What this machine has'
-[[ $(uname -s) == Linux ]] || stop 'This script is for Linux. For a Windows operator see slack/README.md.'
+[[ $(uname -s) == Linux ]] || stop 'This script is for Linux. For a Windows operator see INSTALL.md.'
 [[ $(id -u) != 0 ]] || stop 'Use an ordinary account, not root.'
 docker info >/dev/null 2>&1 || stop 'Docker is not running or this account may not use it. Install Docker Engine and add the account to the docker group.'
 [[ $(openshell --version 2>/dev/null) == 'openshell 0.1.12' ]] || stop 'OpenShell 0.1.12 is needed, exactly this version. See INSTALL.md.'
@@ -32,23 +32,23 @@ if [[ $have == "$recipe" ]]; then echo 'Already built.'
 elif docker image inspect $image >/dev/null 2>&1; then stop "An image named $image exists and was not built from this Dockerfile. Another install may need it. Remove it first if nothing does: docker image rm $image"
 else docker build --quiet --label "own-desk.recipe=$recipe" --tag $image - <host/Dockerfile; fi
 say '4/6 OpenShell gateway'
-if [[ $(bash host/gateway.sh status) == running ]]; then bash host/gateway.sh people; else
+if [[ $(bash host/gateway.sh status) == running ]]; then echo 'Already running.'; else
   if [[ -z $port ]]; then for port in {17710..17760}; do [[ -z $(ss -ltnH "sport = :$port") ]] && break; done; fi
   [[ -z $(ss -ltnH "sport = :$port") ]] || stop "Port $port is in use. Choose another: bash setup.sh PORT"
   # A stopped gateway keeps the port it was created with.
   [[ -e host/home/gateway.toml ]] && port=$(sed -n 's/.*127\.0\.0\.1:\([0-9]*\)".*/\1/p' host/home/gateway.toml | head -1)
   bash host/gateway.sh start "$port"
 fi
-port=$(sed -n 's/.*127\.0\.0\.1:\([0-9]*\)".*/\1/p' host/home/gateway.toml | head -1)
 say '5/6 Settings'
-IMAGE=$(docker image inspect $image --format '{{.Id}}') PORT=$port node -e '
+node -e '
 const fs=require("fs"),path=require("path"),here=process.cwd();
 const c=JSON.parse(fs.readFileSync(fs.existsSync("config.json")?"config.json":"config.example.json"));
 if(!path.isAbsolute(c.privateDir||"")||/^[A-Z]:/.test(c.privateDir))c.privateDir=path.join(require("os").homedir(),".own-desk");
 fs.mkdirSync(c.privateDir,{recursive:true,mode:0o700});
-c.host={ssh:"local",sshConfig:"",destination:"local",port:Number(process.env.PORT),root:path.join(here,"host"),image:process.env.IMAGE};
+c.host={ssh:"local",sshConfig:"",destination:"local",root:path.join(here,"host")};
 fs.writeFileSync("config.json",JSON.stringify(c,null,2)+"\n");
 console.log("config.json written. Slack files go in",c.privateDir)'
 say '6/6 Try to overstep, for every person'
-node kit/cli.mjs prove
+node office.mjs up >/dev/null
+node office.mjs prove
 printf '\nThe sandboxes work. Next: the model and Slack, see INSTALL.md steps 3 and 4.\n'
