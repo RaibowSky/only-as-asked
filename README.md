@@ -4,7 +4,7 @@ Two projects from the OpenClaw Challenge live here.
 
 | Project | Question | Start |
 |---|---|---|
-| **Own Desk** | Can people share one OpenClaw assistant while NVIDIA OpenShell keeps each desk private? | [Shared office on Slack](experiments/slack-two-seat/README.md) |
+| **Own Desk** | Can you read a coworker's files by asking the AI you both share? | [Shared office on Slack](experiments/slack-two-seat/README.md) |
 | **Only As Asked** | Can a sentence inside a ticket give an agent extra permission? | The rest of this page |
 
 They are separate programs. Own Desk does not load the plugin, and neither one's evidence covers the other.

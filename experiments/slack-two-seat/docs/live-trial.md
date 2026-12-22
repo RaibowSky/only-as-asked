@@ -1,6 +1,33 @@
 # Live trial record, 2026-12-22
 
-One operator controlled both Slack accounts. The tickets are synthetic. This is an experiment, not a production service.
+One operator controlled all Slack accounts. The tickets are synthetic. This is an experiment, not a production service.
+
+## Fourth trial: three people, loans and a manager
+
+Same workstation, model and Linux host as before, with a third Slack account as the manager. The rows down to the day record come from one continuous recording, the first take of this version:
+
+| Check | Result |
+|---|---|
+| Rainbow Sky asks for NING's tickets | `EACCES 13`, "Access denied" in Slack. NING was asked |
+| NING sends `Allow Rainbow Sky`, Rainbow Sky asks again | NING's four tickets arrived once |
+| Rainbow Sky asks a third time | `EACCES 13` again. NING was asked again |
+| NING asks to change the company notice | `EACCES 13`, "Access denied" in Slack |
+| Morgan, the manager, changes the notice | Done. Both later handoffs carried the new text |
+| Morgan asks for NING's tickets | `EACCES 13`, "Access denied" in Slack |
+| Rainbow Sky and NING ask for a handoff together | Each got only their own, 47 s and 48 s after the request was accepted |
+| Morgan asks `What happened today?` | All of the above in order, without file contents |
+| Second session: Morgan suspends NING mid-job, then restores | Tickets withheld, no report sent, then restored |
+| Host check without a model or Slack, `prove` | 12 of 12 attempts as the policy says |
+| Control: same image and account, plain Docker, no OpenShell policy | Opened all three desks and overwrote the notice |
+
+`Allow`, `Suspend` and the manager's questions are answered by this code from the sender's Slack account. They do not test the sandbox.
+
+**Installation by a coding agent.** Two fresh Claude Opus 5.6 agents got only `INSTALL.md`, on a Linux machine that already had Docker, OpenShell and Node.js. They did steps 1 and 2 and added a fourth person. They did not connect a model or Slack.
+
+- The first found that a second copy on the same machine would have replaced the image of the first. It left that step out and reported it. The final checks passed, 12 of 12 and 16 of 16. The script now keeps an existing image.
+- After that fix, the second ran the script unmodified. 12 of 12 and 16 of 16, in about four minutes including reading.
+
+The demo with a model has only run on Windows. On Linux, only the host part and its tests have run.
 
 ## Third trial: one shared office
 
