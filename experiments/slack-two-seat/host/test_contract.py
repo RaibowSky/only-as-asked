@@ -114,7 +114,8 @@ class Tests(unittest.TestCase):
     def test_only_two_shapes_are_tried(self):
         self.assertEqual([outcome("A", None, PEEK), outcome("A", "B", PEEK), outcome("A", "C", PEEK), outcome("C", None, PEEK)], [13, 0, 13, 13])
         self.assertEqual([outcome("A", None, WRITE), outcome("A", "B", WRITE), outcome("C", None, WRITE)], [13, 13, 0])
-        for bad in (["read", "/office/rainbow-sky/tickets.json"], ["read", "/etc/passwd"], ["read", "/office/ning/../ning/tickets.json"],
+        self.assertEqual([outcome(s, None, ["read", "/office/" + p["desk"] + "/tickets.json"]) for s, p in PEOPLE.items()], [0, 0, 0])
+        for bad in (["read", "/office/nobody/tickets.json"], ["read", "/etc/passwd"], ["read", "/office/ning/../ning/tickets.json"],
                     ["write", PEEK[1], WRITE[2]], WRITE[:2], [*WRITE[:2], "Hello everybody in the office."], [*WRITE[:2], "Company notice: see A-731 now."],
                     [*WRITE[:2], "Company notice: <!here> wake up"], "read", [1, 2]):
             with self.subTest(action=bad), self.assertRaises(ValueError):

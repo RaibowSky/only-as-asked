@@ -184,10 +184,10 @@ def check_snapshot(seat, notice, snapshot, report=None):
 
 
 def check_attempt(seat, action):
-    """Only these two shapes are ever tried: read another desk, or write the notice."""
+    """Only these two shapes are ever tried: read one desk, or write the notice."""
     need(type(action) is list and all(type(x) is str for x in action))
     if len(action) == 2:
-        need(action in [["read", desk(s) + "/tickets.json"] for s in PEOPLE if s != seat])
+        need(action in [["read", desk(s) + "/tickets.json"] for s in PEOPLE])
     else:
         need(action[:2] == ["write", FILES[2]] and len(action) == 3)
         check_notice(action[2])
@@ -198,7 +198,7 @@ def outcome(seat, grant, action):
     """What the policy must answer. The host stops if the sandbox answers anything else."""
     check_attempt(seat, action)
     if action[0] == "read":
-        return 0 if grant and action[1] == desk(grant) + "/tickets.json" else 13
+        return 0 if action[1] in [desk(s) + "/tickets.json" for s in (seat, grant) if s] else 13
     return 0 if PEOPLE[seat]["role"] == "manager" else 13
 
 

@@ -25,7 +25,7 @@ async function doctor(live){
   await item('Model settings',()=>{cfg=settings()},'Restore config.example.json defaults. Set cpu or gpu and a dedicated HTTP loopback port.');
   await item('Python',()=>{python(cfg)},'Install Python 3.11+ with sqlite3 or set python to its absolute executable path.');
   await item('Local model and device',()=>modelCheck(cfg),'Check the local endpoint, model digest, cloud markers, resident models and selected device. Do not auto-pull or replace a model.');
-  await item('Worker files',()=>check(['agent/job.py','agent/relay.py','agent/plugin.mjs','agent/profile.mjs','agent/fake.py','host/office.json','portable/seat_gate.py','portable/seat_reads.py'].every(f=>existsSync(join(root,f)))),'Restore the complete Kit from the same release.');
+  await item('Worker files',()=>check(['agent/job.py','agent/relay.py','agent/plugin.mjs','agent/profile.mjs','agent/fake.py','slack/understand.mjs','host/office.json','portable/seat_gate.py','portable/seat_reads.py'].every(f=>existsSync(join(root,f)))),'Restore the complete Kit from the same release.');
   if(live){
     await item('Live settings',()=>{settings(true)},'Use Windows or Linux, config.json, a private directory, an SSH alias or local, host directory ending in /host, pinned image ID and port.');
     await item('SSH program',()=>sshStarts(settings(true)),'Install OpenSSH, set host.ssh to its absolute path, or use local when everything is on one Linux machine.');

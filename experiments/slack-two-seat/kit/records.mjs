@@ -28,6 +28,12 @@ export function records(db,first,clock=Date.now){
       log(borrower,'asked',owner);
       return 'NEW';
     },
+    // Who is waiting for this owner, or holds an unused yes.
+    waiting:(owner,held=false)=>PEOPLE.filter(p=>{
+      const row=p.seat!==owner&&latest(p.seat,owner);
+      return row&&(fresh(row,'ASKED',ASK)||held&&(fresh(row,'ALLOWED',USE)||row.state==='USED'));
+    }).map(p=>p.seat),
+    lent:borrower=>PEOPLE.filter(p=>p.seat!==borrower&&fresh(latest(borrower,p.seat),'ALLOWED',USE)).map(p=>p.seat),
     allow(owner,borrower){
       const row=latest(borrower,owner);
       if(!fresh(row,'ASKED',ASK))return false;
@@ -57,7 +63,7 @@ export function records(db,first,clock=Date.now){
     today(){
       const start=new Date(clock());start.setHours(0,0,0,0);
       const rows=db.prepare('SELECT * FROM log WHERE atMs>=? ORDER BY id DESC LIMIT 20').all(start.getTime()).reverse();
-      const say={report:()=>'got their handoff','peek-denied':t=>'tried to open '+t+"'s tickets: blocked",'peek-allowed':t=>'opened '+t+"'s tickets once, with permission",
+      const say={report:()=>'got their handoff',ask:()=>'asked about their own tickets','peek-denied':t=>'tried to open '+t+"'s tickets: blocked",'peek-allowed':t=>'opened '+t+"'s tickets once, with permission",
         'notice-denied':()=>'tried to change the notice: blocked','notice-allowed':()=>'changed the notice',asked:t=>'asked '+t+' for one look',
         allowed:t=>'said yes to '+t,refused:t=>'said no to '+t,suspend:t=>'suspended '+t,restore:t=>'restored '+t,stopped:()=>'had a job stopped, nothing sent'};
       if(!rows.length)return 'Nothing happened today.';

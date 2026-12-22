@@ -9,8 +9,8 @@ import {createDesk,PREFERENCES,TASK,checkProposal,answer,confirmDelivery} from '
 import {compareFiles,compareLookup} from '../slack/workflow/compare.mjs';
 
 const mode=process.argv[2];
-const {seat,principal,eventId,snapshot,report,actionHash,kind,notice,action,errno,content}=JSON.parse(readFileSync(0,'utf8'));
-assert(['init','lookup','proposal','check','tried'].includes(mode)&&PEOPLE.some(p=>p.seat===seat));
+const {seat,principal,eventId,snapshot,report,actionHash,kind,notice,action,errno,content,question,body:written}=JSON.parse(readFileSync(0,'utf8'));
+assert(['init','lookup','proposal','check','tried','answer'].includes(mode)&&PEOPLE.some(p=>p.seat===seat));
 const other=PEOPLE.find(p=>p.seat!==seat).seat;
 const root=join(process.cwd(),'desk');
 const job={seat,principal,eventId,text:TASK,notice};
@@ -19,6 +19,11 @@ if(mode==='init'){
   const desk=provisionDesk({seat,principal,root});
   desk.savePreference({...job,eventId:'EvKITPREF00'+seat,text:PREFERENCES[seat]});
   console.log(JSON.stringify(desk.prepare(job).inputs));
+}else if(mode==='answer'){
+  confirmDelivery(seat,'ask',PREFERENCES[seat],written,{notice,question});
+  // The words the model saw came out of this person's own sandbox.
+  assert.deepEqual(JSON.parse(content).map(t=>[t.id,t.status,t.message]),PEOPLE.find(p=>p.seat===seat).tickets);
+  console.log('true');
 }else if(mode==='tried'){
   const target=PEOPLE.find(p=>action[1]==='/office/'+p.desk+'/tickets.json')?.seat;
   const body=answer(kind,{target,allowed:errno===0,notice});

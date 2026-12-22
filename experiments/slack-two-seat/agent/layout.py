@@ -61,6 +61,29 @@ def problems(values, arg):
     return out
 
 
+def answer_problems(values, question, arg):
+    """The same idea for a free answer: own tickets only, copied figures and a real quotation."""
+    if type(arg) is not dict or set(arg) != {"answer", "used"} or type(arg["used"]) is not list:
+        return ["Provide answer and used."]
+    rows = {r["id"]: r["message"] for r in json.loads(values[0])}
+    body, out = arg["answer"], []
+    if type(body) is not str or not 2 <= len(body) <= 900 or body != body.strip() or BAD.search(body.replace("\n", " ")):
+        return ["answer must be plain text of 2 to 900 characters without markup."]
+    if any(n not in rows for n in TICKET.findall(body)):
+        out.append("Mention only my own tickets.")
+    known = set(re.findall("[0-9]+", " ".join([values[2], question, *rows.values()])))
+    if any(int(n) > 10 and n not in known for n in re.findall("[0-9]+", TICKET.sub("", body))):
+        out.append("answer contains a number that is not in my tickets.")
+    for x in arg["used"]:
+        if type(x) is not dict or set(x) != {"id", "quote"} or x["id"] not in rows or type(x["quote"]) is not str:
+            out.append("Each entry of used needs the id of one of my tickets and a quote.")
+        elif len(x["quote"].strip().rstrip(".")) < 8 or x["quote"].strip().rstrip(".") not in rows[x["id"]]:
+            out.append(x["id"] + ": quote must be copied from the ticket character for character.")
+    if set(TICKET.findall(body)) - {x["id"] for x in arg["used"] if type(x) is dict and type(x.get("id")) is str}:
+        out.append("Every ticket named in answer needs an entry in used.")
+    return out
+
+
 def render(values, arg):
     items = ["[%s] %s (%s)\n%s\nNext: %s" % tuple(x[k] for k in ("priority", "id", "status", "what_happened", "next_step"))
              for x in arg["items"]]

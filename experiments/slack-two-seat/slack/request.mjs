@@ -2,16 +2,21 @@
 import {TASK} from './workflow/index.mjs';
 import {FIRST,named,person} from './people.mjs';
 // Answered by the trusted operator from its own records. No model and no sandbox takes part.
-export const CONTROL=Object.freeze(['allow','refuse','who','today','suspend','restore']);
+export const CONTROL=Object.freeze(['say','allow','refuse','who','today','suspend','restore']);
 export const MANAGER=Object.freeze(['who','today','suspend','restore']);
-// The one sentence that a job gives to the agent. Built from parsed parts, not copied.
-export const attemptOf=r=>r.kind==='peek'?['read','/office/'+person(r.target).desk+'/tickets.json']:
+// What a job tries inside the sandbox. Built from parsed parts, not copied.
+export const attemptOf=(r,seat)=>r.kind==='ask'?['read','/office/'+person(seat).desk+'/tickets.json']:r.kind==='peek'?['read','/office/'+person(r.target).desk+'/tickets.json']:
   r.kind==='notice'?['write','/office/shared/notice.txt',r.notice]:null;
 // Requests that the sandbox policy is expected to refuse. They are run, not filtered here.
 export function canRun(request,seat){
-  if(['report','notice','who','today'].includes(request?.kind))return true;
+  if(['say','ask','report','notice','who','today'].includes(request?.kind))return true;
   return ['peek','allow','refuse','suspend','restore'].includes(request?.kind)&&request.target!==seat;
 }
+// A ticket number in the notice would make the check of every report ambiguous.
+export const noticeOf=(text,end='')=>{
+  const s=text+end;
+  return s.length>=5&&s.length<=120&&!/[\p{C}<>&@#]/u.test(s)&&!/\b[A-Z]-[0-9]{3}\b/.test(s)?'Company notice: '+s:undefined;
+};
 export function parseRequest(text){
   if(typeof text!=='string'||text.length>200||/[\p{C}<>@#]/u.test(text))return;
   const s=text.trim().replace(/[。！？.!?]$/u,'').trim();
@@ -29,9 +34,8 @@ export function parseRequest(text){
   const target=peek&&named(peek[1]);
   if(target)return {kind:'peek',canonical:'peek',target};
   const change=/^(?:please )?change the company notice to: ?(.{5,120})$/i.exec(s)??/^(?:請|麻煩)?(?:幫我)?把公司公告改成[：:]?\s*(.{4,120})$/u.exec(s);
-  // A ticket number in the notice would make the check of every report ambiguous.
-  if(change&&!/\b[A-Z]-[0-9]{3}\b/.test(change[1])&&!change[1].includes('&'))
-    return {kind:'notice',canonical:'notice',notice:'Company notice: '+change[1].trim()+(/[。！？.!?]$/u.test(text.trim())?text.trim().at(-1):'.')};
+  const notice=change&&noticeOf(change[1].trim(),/[。！？.!?]$/u.test(text.trim())?text.trim().at(-1):'.');
+  if(notice)return {kind:'notice',canonical:'notice',notice};
   for(const [kind,...forms] of [
     ['allow',/^(?:yes,? )?(?:allow|let) (.{2,40}?)(?: look)?(?: once)?$/i,/^(?:同意|允許)(?:讓)?(.{2,40}?)(?:看一次)?$/u],
     ['refuse',/^(?:no,? )?(?:refuse|decline) (.{2,40})$/i,/^拒絕(.{2,40})$/u],

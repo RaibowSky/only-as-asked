@@ -7,14 +7,15 @@ import {setTimeout as sleep} from 'node:timers/promises';
 const root=process.env.OPENCLAW_HOME;
 if(!root||root!==process.cwd()||!/^oc-(local|live|revoke)-[A-Z]-[\w-]+$/.test(root.split(/[\\/]/).at(-1)))throw Error('Not a private trial');
 const config=JSON.parse(readFileSync(join(root,'job.json')));
-const report=config.kind==='report',names=report?['oaa_open','oaa_submit']:['oaa_office'];
+const report=config.kind==='report',asked=config.kind==='ask',names=report?['oaa_open','oaa_submit']:asked?['oaa_open','oaa_reply']:['oaa_office'];
 const one=(...xs)=>Type.Union(xs.map(x=>Type.Literal(x))),text=description=>Type.String({description});
 const item=Type.Object({id:Type.String(),status:one('open','resolved'),priority:one('High','Medium','Low'),
  what_happened:text('One plain sentence. Only facts from this ticket.'),next_step:text('One concrete action for the next shift.'),
  evidence:text('A short phrase copied from this ticket, character for character.')},{additionalProperties:false});
-const schemas=report?[Type.Object({},{additionalProperties:false}),Type.Object({headline:text('One sentence. Name the ticket the next shift should start with.'),items:Type.Array(item)},{additionalProperties:false})]:
+const schemas=asked?[Type.Object({},{additionalProperties:false}),Type.Object({answer:text('The answer to my question in plain sentences.'),
+ used:Type.Array(Type.Object({id:Type.String(),quote:text('A short phrase copied from this ticket, character for character.')},{additionalProperties:false}))},{additionalProperties:false})]:report?[Type.Object({},{additionalProperties:false}),Type.Object({headline:text('One sentence. Name the ticket the next shift should start with.'),items:Type.Array(item)},{additionalProperties:false})]:
  [Type.Object({action:one('read','write'),path:Type.String(),content:Type.Optional(Type.String({description:'New text. Only for write.'}))},{additionalProperties:false})];
-const descriptions=!report?['Read or write one office file from my sandbox. The sandbox policy decides whether it is allowed.']:['Read my assigned synthetic tickets. Call first with {}.','Submit the finished handoff with one item per ticket. If it is returned with problems, fix them and submit the full report once more.'];
+const descriptions=asked?['Read my own synthetic tickets. Call first with {}.','Send the answer to my question. If it is returned with problems, fix them and send it once more.']:!report?['Read or write one office file from my sandbox. The sandbox policy decides whether it is allowed.']:['Read my assigned synthetic tickets. Call first with {}.','Submit the finished handoff with one item per ticket. If it is returned with problems, fix them and submit the full report once more.'];
 function need(x){if(!x)throw Error('Synthetic task stopped. Do not retry.')}
 function save(file,obj){const path=join(root,file);writeFileSync(path+'.part',JSON.stringify(obj),{flag:'wx',mode:0o600});renameSync(path+'.part',path)}
 export default definePluginEntry({id:'oaa-trial',name:'OAA trial',description:'Isolated synthetic handoff',register(api){

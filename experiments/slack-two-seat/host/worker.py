@@ -26,7 +26,7 @@ if 'attempt' in msg:
  code,got=0,None
  try:
   if act[0]=='read':
-   assert act[1] in peers;got=Path(act[1]).read_text()
+   assert act[1] in [own,*peers];got=Path(act[1]).read_text()
   else:
    assert act[:2]==['write',notice] and len(act)==3
    with open(notice,'r+') as f:f.truncate(0);f.write(act[2]);f.flush();os.fsync(f.fileno())

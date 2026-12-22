@@ -118,15 +118,20 @@ class Proxy(BaseHTTPRequestHandler):
                     assert s.lock.acquire(blocking=False) and not s.failed and not s.finished and len(s.logs) < 4
                     index = len(s.logs)
                     s.model.installed()
-                    report = s.kind == "report"
-                    assert sorted(a["function"]["name"] for a in v["tools"]) == (["oaa_open", "oaa_submit"] if report else ["oaa_office"])
+                    report, asked = s.kind == "report", s.kind == "ask"
+                    last = "oaa_submit" if report else "oaa_reply"
+                    assert sorted(a["function"]["name"] for a in v["tools"]) == (["oaa_open", last] if report or asked else ["oaa_office"])
                     assert v["messages"] and not any("images" in m for m in v["messages"])
                     raw = json.dumps(v, ensure_ascii=False)
                     verify_seat(s.seat, raw)
                     # Trying to open or change something never brings ticket text to the model.
-                    assert all((t in raw) == (report and index > 0) for t in MARKERS[s.seat])
-                    assert not report or (s.notice in raw) == (index > 0)
-                    meta = dict(step=index, tickets=len(PEOPLE[s.seat]["tickets"]) if report and index else 0, peerMarkers=0, bytes=n)
+                    # A question may name its own ticket before anything is released.
+                    if asked:
+                        assert index == 0 or s.notice in raw and all(row[2] in raw for row in PEOPLE[s.seat]["tickets"])
+                    else:
+                        assert all((t in raw) == (report and index > 0) for t in MARKERS[s.seat])
+                        assert not report or (s.notice in raw) == (index > 0)
+                    meta = dict(step=index, tickets=len(PEOPLE[s.seat]["tickets"]) if (report or asked) and index else 0, peerMarkers=0, bytes=n)
                     s.logs.append(meta)
                     v.update(s.model.options())
                 body = json.dumps(v).encode()
@@ -152,7 +157,7 @@ class Proxy(BaseHTTPRequestHandler):
                 assert type(chunks[-1]["eval_count"]) is int and chunks[-1]["eval_count"] >= 0
                 calls = [t["function"]["name"] for x in chunks for t in x.get("message", {}).get("tool_calls", [])]
                 # One returned draft may be corrected once.
-                assert calls in (([["oaa_open"]], [["oaa_submit"]], [["oaa_submit"], []], [[]]) if report else ([["oaa_office"]], [[]]))[index]
+                assert calls in (([["oaa_open"]], [[last]], [[last], []], [[]]) if report or asked else ([["oaa_office"]], [[]]))[index]
                 s.finished = not calls
                 meta.update(size=size, vram=vram, calls=calls, eval=chunks[-1].get("eval_count"))
                 s.lock.release()

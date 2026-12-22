@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(ROOT / "portable"), str(ROOT)]
 from seat_reads import ReadGate, PATHS, Pin, Channel
-from layout import present, problems, render
+from layout import answer_problems, present, problems, render
 import relay
 from host.contract import NOTICE, PEOPLE, attempt_digest, check_attempt, expected, outcome
 
@@ -170,17 +170,20 @@ def run(parent, config, evidence):
     mode, generation, node = config["mode"], config["generation"], config["node"]
     assert seat in PEOPLE and mode in ("offline", "live") and Path(node).is_absolute()
     kind = config["kind"]
-    assert kind in ("report", "peek", "notice")
+    assert kind in ("report", "ask", "peek", "notice")
     notice, grant, action = config["notice"], config["grant"], config["action"]
     ask, code = [], None
+    asked, question = kind == "ask", config["question"]
+    assert asked == (type(question) is str)
     if kind == "report":
         assert action is None and grant is None
     else:
         check_attempt(seat, action)
-        assert (action[0] == "read") == (kind == "peek")
+        assert (action[0] == "read") == (kind in ("ask", "peek"))
+        assert asked == (action[1] == "/office/" + PEOPLE[seat]["desk"] + "/tickets.json")
         code = outcome(seat, grant, action)
         prefix = "Company notice: "
-        ask = ["Change the company notice to: " + action[2][len(prefix):] if kind == "notice" else
+        ask = [question] if asked else ["Change the company notice to: " + action[2][len(prefix):] if kind == "notice" else
                "Show me " + next(p["name"] for p in PEOPLE.values() if "/" + p["desk"] + "/" in action[1]) + "'s tickets"]
     evidence["kind"] = kind
     assert re.fullmatch("[a-f0-9]{32}", job_id) and re.fullmatch("[a-f0-9]{64}", principal)
@@ -248,12 +251,12 @@ def run(parent, config, evidence):
             msg = json.loads(path.read_bytes())
             active = json.loads((profile / "start.json").read_bytes())
             assert all(active[k] == msg[k] for k in ("sessionId", "runId"))
-            assert msg["name"] == ("oaa_office" if ask else "oaa_open" if count == 0 else "oaa_submit")
+            assert msg["name"] == ("oaa_office" if ask and not asked else "oaa_open" if count == 0 else "oaa_reply" if asked else "oaa_submit")
             assert body is None
             if count == 0:
                 # A write may name its new text. Only the text of the person's own message is ever written.
-                assert type(msg["params"].pop("content", "")) is str if ask else True
-                assert msg["params"] == (dict(zip(("action", "path"), action[:2])) if ask else {})
+                assert type(msg["params"].pop("content", "")) is str if ask and not asked else True
+                assert msg["params"] == (dict(zip(("action", "path"), action[:2])) if ask and not asked else {})
                 try:
                     parent.gate("release")
                 except Withheld:
@@ -273,6 +276,14 @@ def run(parent, config, evidence):
                     if kind == "notice" and code == 0:
                         notice = action[2]
                     assert compare("lookup", snapshot=after["snapshot"]) is True
+                    if asked:
+                        # My own desk, read inside my own sandbox. The sandbox is gone before the model answers.
+                        values = [after["content"], raw[1].decode(), raw[2].decode()]
+                        evidence.update(tried=[*action[:2], code], action=digest)
+                        send("tickets-released", count=len(PEOPLE[seat]["tickets"]))
+                        store(profile / "reply0.json", dict(call=msg["call"], ok=True, text=present(values)))
+                        count += 1
+                        continue
                     body = compare("tried", kind=kind, action=action, errno=code, content=after["content"])
                     evidence.update(tried=[*action[:2], code], grant=grant, action=digest)
                     send("access-denied" if code else "access-allowed")
@@ -291,14 +302,22 @@ def run(parent, config, evidence):
                 parent.current()
                 send("tickets-released", count=len(PEOPLE[seat]["tickets"]))
             else:
-                issues = problems(values, msg["params"])
+                issues = answer_problems(values, question, msg["params"]) if asked else problems(values, msg["params"])
                 if issues:
                     assert not rejected
                     rejected = 1
                     evidence["returned"] = issues
                     send("report-returned", count=len(issues))
-                    text = "Not accepted. Fix these problems and submit the full report again: " + " ".join(issues)
+                    text = "Not accepted. Fix these problems and send everything again: " + " ".join(issues)
                     store(profile / ("reply%d.json" % count), dict(call=msg["call"], ok=True, retry=True, text=text))
+                    count += 1
+                    continue
+                if asked:
+                    answer = msg["params"]["answer"]
+                    assert compare("answer", body=answer, content=values[0], question=question) is True
+                    body = answer
+                    send("answer-verified")
+                    store(profile / ("reply%d.json" % count), dict(call=msg["call"], ok=True, text="Accepted. Reply DONE."))
                     count += 1
                     continue
                 report = render(values, msg["params"])
@@ -324,9 +343,10 @@ def run(parent, config, evidence):
         parent.current()
         assert process.returncode == 0 and not server.failed and not server.lock.locked()
         end = json.loads((profile / "end.json").read_bytes())
-        assert end == dict(success=True, step=1 if ask else 2, count=count, busy=False, pending=False)
-        assert [m["calls"] for m in server.logs] == [["oaa_office"], []] if ask else [m["calls"] for m in server.logs] == [["oaa_open"], *[["oaa_submit"]] * (1 + rejected), []]
-        assert count == (1 if ask else 2 + rejected) and body and json.loads(stdout)["payloads"]
+        assert end == dict(success=True, step=1 if ask and not asked else 2, count=count, busy=False, pending=False)
+        assert [m["calls"] for m in server.logs] == ([["oaa_office"], []] if ask and not asked else
+                                                     [["oaa_open"], *[["oaa_reply" if asked else "oaa_submit"]] * (1 + rejected), []])
+        assert count == (1 if ask and not asked else 2 + rejected) and body and json.loads(stdout)["payloads"]
         model.installed()
         parent.gate("result")
         return body

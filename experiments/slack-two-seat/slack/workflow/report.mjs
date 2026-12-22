@@ -25,3 +25,14 @@ export function writtenReport(rows,first,notice,report){
   }
   need(!urgent||lead[1].includes(urgent));
 }
+// Independent check of a free answer about somebody's own tickets. Only their own ticket
+// numbers and figures from their own material may appear. It does not judge the prose.
+export function ownAnswer(rows,notice,question,body){
+  const need=ok=>{if(!ok)throw Error('Slack answer refused')};
+  need(typeof body==='string'&&body.length>=2&&body.length<=900&&body===body.trim()&&
+    !/[<>&\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/.test(body));
+  need((body.match(ticket)??[]).every(id=>rows.some(r=>r.id===id)));
+  const known=numbers([notice,question,...rows.map(r=>r.message)].join(' '));
+  // Small counts such as "2 open tickets" are the model's own arithmetic.
+  need([...numbers(body.replace(ticket,''))].every(n=>Number(n)<=10||known.has(n)));
+}

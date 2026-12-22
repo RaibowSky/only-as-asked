@@ -26,7 +26,7 @@ export function routes(raw) {
  return c;
 }
 const UNSAFE=/[<>&\u0000-\u0009\u000b-\u001f]/u;
-function admit(c,env,now){
+function admit(c,env,now,free){
  const p=env.payload,m=p?.event;
  check(env.type==='events_api' && typeof env.envelope_id==='string' && /^[A-Za-z0-9-]{8,80}$/.test(env.envelope_id) &&
    (!Object.hasOwn(env,'accepts_response_payload')||typeof env.accepts_response_payload==='boolean'));
@@ -46,7 +46,8 @@ function admit(c,env,now){
     !['subtype','is_bot','bot_id','bot_profile','app_id','edited','hidden','thread_ts','files','attachments',
       'previous_message','message','metadata','parent_user_id','deleted_ts','assistant_app_thread'].some(k=>Object.hasOwn(m,k)));
  const seat=Object.keys(c.members).find(k=>c.members[k].user===m.user && c.members[k].dm===m.channel);
- check(seat && parseRequest(m.text));
+ // Free wording is read later. It never decides who is speaking.
+ check(seat && (free?typeof m.text==='string' && m.text.trim() && m.text.length<=4000:parseRequest(m.text)));
  return Object.freeze({seat,eventId:p.event_id,text:m.text,principal:hash([c.workspace,c.app,c.bot,m.user,m.channel]),stamp:m.ts});
 }
 function member(c,job,identity){
@@ -86,9 +87,12 @@ export const RECEIVED_EN='Got it. Preparing your handoff.';
 // Fixed texts only. The request picks a language, never any content.
 export const TRYING='收到，正在你的沙盒裡嘗試。';
 export const TRYING_EN='Got it. Trying that in your sandbox.';
-export const receivedFor=text=>{
- const report=parseRequest(text)?.kind==='report',english=/^[\x20-\x7e’]+$/.test(text);
- return report?(english?RECEIVED_EN:RECEIVED):(english?TRYING_EN:TRYING);
+export const READING='收到，正在看你的工單。';
+export const READING_EN='Got it. Looking at your tickets.';
+export const ACKS=Object.freeze([RECEIVED,RECEIVED_EN,TRYING,TRYING_EN,READING,READING_EN]);
+export const receivedFor=(text,kind=parseRequest(text)?.kind)=>{
+ const english=!/[\u3400-\u9fff]/u.test(text);
+ return kind==='report'?(english?RECEIVED_EN:RECEIVED):kind==='ask'?(english?READING_EN:READING):(english?TRYING_EN:TRYING);
 };
 export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
  const c=routes(bindings),seats=Object.keys(c.members);
@@ -103,6 +107,10 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
    check(typeof lanes[s].capture==='function'&&typeof lanes[s].current==='function');
    guards[s]={capture:lanes[s].capture.bind(lanes[s]),current:lanes[s].current.bind(lanes[s])};
  }
+ // With a reader, any wording is admitted and becomes a known request before it is queued.
+ const free=guarded&&seats.every(s=>typeof lanes[s].understand==='function');
+ const readers=free?Object.fromEntries(seats.map(s=>[s,lanes[s].understand.bind(lanes[s])])):{};
+ const pending=new Set(),waiting=Object.fromEntries(seats.map(s=>[s,0])),reading=Object.fromEntries(seats.map(s=>[s,Promise.resolve()]));
  let closing;
  const db=new DatabaseSync(store);
  db.exec("PRAGMA synchronous=FULL; PRAGMA busy_timeout=1500; CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, message TEXT UNIQUE NOT NULL, seat TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL)");
@@ -117,9 +125,8 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
    const received=clock(),wall=Date.now(),tick=performance.now();
    const elapsed=()=>Math.max(clock()-received,Date.now()-wall,Math.floor(performance.now()-tick));
    const frame=structuredClone(input);
-   const job=admit(c,frame,Math.floor(clock()/1000));
-   const {seat,eventId,principal,stamp}=job,control=CONTROL.includes(parseRequest(job.text).kind);
-   const queue=guarded&&control?seat+' control':seat;
+   const job=admit(c,frame,Math.floor(clock()/1000),free);
+   const {seat,eventId,principal,stamp}=job;
    const id=hash(eventId), msg=hash([principal,stamp]),digest=hash(job);
    const ack=Object.freeze({envelope_id:frame.envelope_id});
    if(!reserve.run(id,msg,seat,digest).changes){
@@ -129,7 +136,7 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
    let generation;
    if(guarded){
      try{
-       check(canRun(parseRequest(job.text),seat));
+       check(free?waiting[seat]<8:canRun(parseRequest(job.text),seat));
        generation=guards[seat].capture(job);
        check(Number.isSafeInteger(generation)&&generation>0);
      }catch{
@@ -147,7 +154,14 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
      const receipt=await send(Object.freeze({channel,text,mrkdwn:false,unfurl_links:false,unfurl_media:false,parse:'none'}));
      check(receipt?.ok===true && receipt.channel===channel && stampValid(receipt.ts));
    };
-   const result=tails[queue].then(async()=>{
+   // One queue for decisions, one for work. Both keep the order of a person's messages.
+   function enqueue(request){
+     const control=CONTROL.includes(request.kind),queue=guarded&&control?seat+' control':seat;
+     const run=tails[queue].then(()=>perform(request,control));
+     tails[queue]=run.catch(()=>{});
+     return run;
+   }
+   async function perform(request,control){
      const start=clock();
      let state='RESERVED',told;
      function transition(to){check(update.run(to,id,state).changes===1);state=to}
@@ -158,16 +172,16 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
        if(guarded&&!control){
          transition('ACK_SENDING');
          authorized(120000);
-         await post(receivedFor(job.text));
+         await post(receivedFor(job.text,request.kind));
          transition('ACKED');
          authorized(120000);
        }
        const nonce=randomUUID();
        transition('RUNNING');
        authorized(120000);
-       const request=Object.freeze({...job,nonce});
+       const task=Object.freeze({...job,nonce});
        const reply=structuredClone(await (guarded?
-         workers[seat](request,Object.freeze({generation,deadline:wall+300000})):workers[seat](request)));
+         workers[seat](task,Object.freeze({generation,deadline:wall+300000,...(free?{request}:{})})):workers[seat](task)));
        const tell=reply?.tell??[];
        check(exact(reply,'body eventId nonce principal seat'+(guarded&&Object.hasOwn(reply,'tell')?' tell':'')) && reply.eventId===eventId && reply.nonce===nonce &&
          reply.principal===principal && reply.seat===seat && typeof reply.body==='string' && reply.body.length>0 &&
@@ -175,7 +189,7 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
        check(Array.isArray(tell) && tell.length<=1 && tell.every(t=>exact(t,'seat text') && seats.includes(t.seat) && t.seat!==seat &&
          typeof t.text==='string' && t.text.length>0 && t.text.length<400 && !UNSAFE.test(t.text)));
        const body=reply.body;
-       check(parseRequest(job.text).kind!=='preference' || body==='偏好已儲存。');
+       check(request.kind!=='preference' || body==='偏好已儲存。');
        authorized(300000);
        await inspect(job);
        authorized(300000);
@@ -196,9 +210,28 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
        }
      }catch{ transition(state==='RESERVED'?'REJECTED':state==='SENDING'?'DELIVERY_UNKNOWN':state==='ACK_SENDING'?'ACK_UNKNOWN':'EXECUTION_UNKNOWN'); }
      return {seat,state,...(told===false?{told}:{}),queueMs:start-received,elapsedMs:clock()-received};
-   });
-   tails[queue]=result.catch(()=>{});
+   }
+   let result;
+   if(free){
+     waiting[seat]++;
+     const read=reading[seat].then(async()=>{
+       try{
+         authorized(120000);
+         await inspect(job);
+         authorized(120000);
+         return structuredClone(await readers[seat](job,generation));
+       }catch{}
+     });
+     reading[seat]=read;
+     result=read.then(request=>{
+       if(request&&canRun(request,seat))return enqueue(Object.freeze(request));
+       check(update.run('REJECTED',id,'RESERVED').changes===1);
+       return {seat,state:'REJECTED'};
+     }).finally(()=>{waiting[seat]--});
+   }else result=enqueue(parseRequest(job.text));
+   const settled=result.catch(()=>{}).finally(()=>pending.delete(settled));
+   pending.add(settled);
    return {ack,result};
  }
- return {accept,close:()=>closing??=Promise.all(Object.values(tails)).then(()=>db.close())};
+ return {accept,close:()=>closing??=Promise.all(pending).then(()=>db.close())};
 }
