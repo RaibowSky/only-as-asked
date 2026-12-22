@@ -47,7 +47,7 @@ There are no commands to learn. Talk to it, in English or Chinese:
 
 **A manager is not above the desks.** Morgan decides about the notice and who may work. To read NING's tickets, Morgan has to ask NING like everyone else.
 
-**After a no**, the owner is left alone for an hour.
+**After a no**, the same person can't ask that owner again for an hour. Others still can.
 
 ## What holds what apart
 

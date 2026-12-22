@@ -126,7 +126,7 @@ export default definePluginEntry({
       const ask=(title,description,done)=>({requireApproval:{title,description,severity:'warning',allowedDecisions:['allow-once','deny'],timeoutMs:CARD,onResolution:done}});
       if(owner){
         if(!me)return {block:true,blockReason:'Unknown person.'};
-        // After a no, the owner is left alone for an hour.
+        // After a no, the same person can't ask that owner again for an hour.
         if(day.recent(owner.name,'said no to',me.name,HOUR))return {block:true,blockReason:`${owner.name} said no earlier today. ${owner.name} was not asked again now, and can be asked again an hour after that no.`};
         day.add(me.name,'asked for one look at the tickets of',owner.name);
         return ask(`${me.name} wants one look at your tickets`,`Allow once shows them to ${me.name} one time, in their private chat. Nothing opens without your click.`,
