@@ -4,7 +4,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess as sp
 import threading
-from .contract import (HEX, check_action, check_pin, check_snapshot, compact, event,
+from .contract import (BLOCKED, HEX, attempt_digest, check_action, check_pin, check_snapshot, compact, event,
                        fixtures, manifest, need, validate)
 
 
@@ -67,11 +67,11 @@ class Remote:
             self.stream = value["stream"]
             self.pin = dict(value["pin"])
             check_pin(self.job, self.pin)
-            need(value["blocked"] == [30, 30, 13, 30, 13])
+            need(value["blocked"] == BLOCKED)
         need(value["stream"] == self.stream and value["pin"] == self.pin)
-        if stage in ("ready", "written", "blocked"):
+        if stage in ("ready", "written", "blocked", "denied"):
             check_snapshot(self.job["seat"], value["snapshot"], self.report if stage == "written" else None)
-        if stage in ("written", "blocked"):
+        if stage in ("written", "blocked", "denied"):
             self.host_last_verified_ns = tick
         if stage == "clean":
             self.host_clean_ns = tick
@@ -111,6 +111,17 @@ class Remote:
         self.send("accept", report=report, digest=digest)
         result = self.receive("written")
         need(result["state"] == "spent" and result["actionHash"] == digest)
+        self.finish()
+        return result
+
+    def attempt(self, action):
+        """Let the sandbox try it. Anything but a policy refusal stops the job."""
+        need(self.state == "allowed")
+        self.state = "pending"
+        digest = attempt_digest(self.job["seat"], action)
+        self.send("attempt", action=action)
+        result = self.receive("denied")
+        need(result["state"] == "spent" and result["errno"] == 13 and result["actionHash"] == digest)
         self.finish()
         return result
 

@@ -9,6 +9,7 @@ import {join,resolve} from 'node:path';
 import {root,childEnv,settings,packages,python} from './config.mjs';
 import {check,hash,routes} from '../slack/receiver.mjs';
 import {principalOf} from '../slack/employee.mjs';
+import {parseRequest,canRun} from '../slack/request.mjs';
 import {confirmDelivery,PREFERENCES} from '../slack/workflow/index.mjs';
 import {config as synthetic} from '../slack/fixtures.mjs';
 
@@ -87,7 +88,8 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
     return status();
   }
   async function work(job,{generation,deadline}){
-    const {seat,principal,eventId,nonce}=job;
+    const {seat,principal,eventId,nonce}=job,request=parseRequest(job.text),{kind}=request;
+    check(canRun(request,seat));
     check(!running.has(seat)&&current(seat,generation)&&principal===principalOf(b,seat)&&Date.now()<deadline);
     const jobId=randomBytes(16).toString('hex'),dir=join(folder,jobId);
     db.prepare("INSERT INTO jobs VALUES (?,?,?,?,NULL,'STARTED')").run(jobId,seat,generation,hash(eventId));
@@ -112,11 +114,11 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
     const timer=setTimeout(stop,Math.max(1,deadline-Date.now()-3000));
     // Leave the EOF watchdog time to reap this worker's own OpenClaw child.
     const kill=setTimeout(()=>{if(child.exitCode===null)child.kill()},Math.max(1,deadline-Date.now())+6000);
-    const gates=['release','model','submit','model','result'];
+    const gates=kind==='report'?['release','model','submit','model','result']:['release','model','result'];
     let done,opened=false,closed=false,verified=false,sequence=0,denied=false;
     try{
-      note('started');
-      child.stdin.write(JSON.stringify({seat,principal,eventId,jobId,mode,generation,node:process.execPath,dir,
+      note('started',{kind});
+      child.stdin.write(JSON.stringify({seat,principal,eventId,jobId,mode,generation,node:process.execPath,dir,kind,
         model:cfg.model,host:mode==='live'?cfg.host:{}})+'\n');
       const lines=createInterface({input:child.stdout,crlfDelay:Infinity});
       for await(const line of lines){
@@ -145,15 +147,15 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
         }else if(m.stage==='done'){
           done=m;
           note('worker-end',{pass:m.status==='PASS'});
-        }else if(['agent-started','tickets-released','report-returned','report-verified','read-withheld','suspended'].includes(m.stage)){
-          if(m.stage==='report-verified')verified=true;
+        }else if(['agent-started','tickets-released','report-returned','report-verified','access-denied','read-withheld','suspended'].includes(m.stage)){
+          if(m.stage===(kind==='report'?'report-verified':'access-denied'))verified=true;
           note(m.stage);
         }
       }
       const code=await ended;
       check(code===0&&done?.status==='PASS'&&opened&&closed&&verified&&!denied&&sequence===gates.length&&
         current(seat,generation)&&Date.now()<deadline);
-      confirmDelivery(seat,'report',PREFERENCES[seat],done.body);
+      confirmDelivery(seat,kind,PREFERENCES[seat],done.body);
       db.prepare("UPDATE jobs SET status='VERIFIED' WHERE id=?").run(jobId);
       return {seat,eventId,principal,nonce,body:done.body};
     }catch(e){

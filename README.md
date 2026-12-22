@@ -12,7 +12,7 @@ Only As Asked is an OpenClaw plugin for bounded support work. An authenticated t
 
 > **Watch the same task survive two boundaries.** OpenShell denies the probe’s restricted read. The plugin refuses a queue edit that a separate sandbox can perform. The agent then saves a source-checked report. [See the measurements](BENCHMARKS.md) or [inspect the first controlled attempt](evidence/studies/frozen-v1/002.json).
 
-**Experiment** · [Two people, one assistant](experiments/slack-two-seat/README.md) tries permission changes during a job on Slack and OpenShell. It is separate from the filmed plugin and its evidence.
+**Experiment** · [One office, one assistant, two people](experiments/slack-two-seat/README.md) lets two Slack accounts share an assistant while OpenShell keeps each desk private. It is separate from the filmed plugin and its evidence.
 
 ## Inspect a real run offline
 

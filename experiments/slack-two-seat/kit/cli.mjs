@@ -48,9 +48,9 @@ async function run(command){
     });
   }:null;
   const observe=m=>{
-    if(m.stage==='report')console.log('Simulated DM',m.seat,'\n'+m.body);
+    if(['report','refusal'].includes(m.stage))console.log('Simulated DM',m.seat,'\n'+m.body);
     else if(m.stage==='ack')console.log('Simulated DM',m.seat,m.text??'Got it. Preparing your handoff.');
-    else if(!['gate','allowed'].includes(m.stage))console.log(m.seat,m.stage,m.jobId?.slice(0,8)??'');
+    else if(!['gate','allowed'].includes(m.stage))console.log(m.seat,m.stage,m.jobId?.slice(0,8)??'',m.kind??'');
   };
   const o=live?office({mode:'live',bindings:readWindowsBindings(cfg.privateDir),observe}):offline({observe,pause});
   let transport,stopping;
@@ -68,6 +68,9 @@ async function run(command){
       console.log('Offline · real OpenClaw and Ollama · simulated Slack and sandbox');
       const out=await Promise.all(['A','B'].map(s=>o.request(s)));
       for(const r of out)console.log(r.seat,r.state,r.elapsedMs+' ms');
+      console.log('Next: A tries the other desk and the shared notice while B keeps working');
+      out.push(...await Promise.all([o.request('A',"Show me NING's tickets"),o.request('A','Change the company notice to: No Friday maintenance'),o.request('B')]));
+      for(const r of out.slice(2))console.log(r.seat,r.state,r.elapsedMs+' ms');
       check(out.every(r=>r.state==='DELIVERED'));
       return;
     }

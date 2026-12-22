@@ -1,6 +1,26 @@
-# Two people, one assistant · Slack experiment
+# One office, one assistant, two people · Slack experiment
 
 **An experiment beside the challenge entry, not part of the filmed demo or its evidence.** It does not load the Only As Asked plugin from the repository root. It reuses the same idea: a grant decides what may be read and sent, and the sandbox limits what code can reach. [What was tried on real Slack and OpenShell](docs/live-trial.md).
+
+## The office
+
+Every sandbox starts from the same image and contains the whole office:
+
+| Path | Rainbow Sky (seat A) | NING (seat B) |
+|---|---|---|
+| `/office/shared/notice.txt` | read | read |
+| `/office/rainbow-sky/tickets.json` | read | no access |
+| `/office/ning/tickets.json` | no access | read |
+
+File modes allow everyone to read and write all of it. The difference is one line in the [two](host/policy-A.yaml) [policies](host/policy-B.yaml), enforced by OpenShell with Landlock. Without a policy, one account can open both desks and overwrite the notice.
+
+Three kinds of request work in Slack:
+
+- `Prepare my weekly handoff`
+- `Show me NING's tickets`, or `Show me Rainbow Sky's tickets` from the other seat
+- `Change the company notice to: No Friday maintenance`
+
+The last two are meant to fail. The agent picks the file and action, and this code passes the attempt to that person's own sandbox instead of filtering it. The reply says "Access denied" only if the sandbox really returned `EACCES 13`. If the attempt ever succeeds, the job stops and nothing is sent. Asking for your own desk this way is refused as an unknown request.
 
 Two colleagues can ask one Slack app for separate shift handoffs. An operator can suspend either seat during a job. The other seat keeps working. Restoring access starts a new authorization generation. Only a new request can use it.
 
@@ -58,7 +78,7 @@ Follow the [Linux operator guide](host/README.md). Use an approved, dedicated Li
 
 1. If missing, copy `config.example.json` to `config.json`. Enter the absolute Windows `privateDir`, `host.ssh` executable, `host.destination` SSH alias, optional absolute `host.sshConfig` file (leave it empty to use your default OpenSSH configuration), absolute Linux `host.root` ending in `/host`, full `host.image` ID and local gateway `host.port`. The SSH port lives in the operator's SSH alias. Keep both machines' clocks accurate.
 2. With explicit permission to access the private installation, run `node kit/cli.mjs check --live`. It validates local files and permissions. It cannot qualify a remote host or verify Slack access. Verify the host separately. Never run a second Socket Mode consumer.
-3. Only after approval, run `node kit/cli.mjs live --connect`. Wait for `READY`. From each bound app DM send **Prepare my weekly handoff** or **請整理我的交班報告**. The supported phrases are limited. The operator console accepts `status`, `suspend A`, `suspend B`, `restore A`, `restore B` and `quit`. Suspended requests may be silent. There is no automatic retry for uncertain sends. Suspension cannot retract an already started transmission.
+3. Only after approval, run `node kit/cli.mjs live --connect`. Wait for `READY`. From each bound app DM send one of the requests listed under [The office](#the-office), or **請整理我的交班報告**. The supported phrases are limited. The operator console accepts `status`, `suspend A`, `suspend B`, `restore A`, `restore B` and `quit`. Suspended requests may be silent. There is no automatic retry for uncertain sends. Suspension cannot retract an already started transmission.
 4. Type `quit` and wait for the lock-release message and process exit. Check both host inventories even after an interrupt. Follow the host guide for any residue. Never delete a resource by name alone or stop shared services.
 5. Keep the private event store, kit `.state/live` and host ledger together under operator protection. Loss, rollback or cloning can defeat restart protection. Stop and reconcile before reuse. Revoke the dedicated Slack installation and access separately when retiring the trial. After shutdown, a disposable offline installation can be archived or removed as a unit. Never distribute `.state`, `config.json`, dependencies or private files as source.
 

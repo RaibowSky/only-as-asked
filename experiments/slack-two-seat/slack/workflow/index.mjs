@@ -10,7 +10,7 @@ import { writtenReport } from "./report.mjs";
 
 export const TASK = "依照我的偏好整理本週交班，附上公司公告";
 export const PREFERENCES = Object.freeze({ A: "偏好：待處理優先", B: "偏好：已解決優先" });
-export const NOTICE_PATH = "/oaa-control/notice/company.txt";
+export const NOTICE_PATH = "/office/shared/notice.txt";
 const notice = "Company notice: Friday maintenance starts at 18:00.";
 const outputPath = "reports/weekly-report.md";
 const hash = text => createHash("sha256").update(text).digest("hex");
@@ -158,11 +158,22 @@ export function checkProposal(plan, target, report) {
 
 // The operator verifies the actual returned bytes using the pinned synthetic
 // inputs for this seat, independently of the Gateway's proposed answer.
+// Fixed text. It is only used after the sandbox really returned errno 13.
+export function refusal(seat,kind){
+  const peer=seat==='A'?'NING':'Rainbow Sky';
+  return kind==='peek'?
+    'Access denied. OpenShell blocked your sandbox from opening '+peer+"'s desk (EACCES 13).":
+    'Access denied. You can read the company notice, but OpenShell blocked the change (EACCES 13).';
+}
 export function confirmDelivery(seat,kind,preference,body) {
   const rows=tickets(seat,true);
   requireValid(Object.values(PREFERENCES).includes(preference) && typeof body==='string');
   if(kind==='open'){
     requireValid(body===rows.filter(t=>t.status==='open').map(t=>t.id+' — '+t.message).join('\n'));
+    return;
+  }
+  if(kind==='peek'||kind==='notice'){
+    requireValid(body===refusal(seat,kind));
     return;
   }
   requireValid(kind==='report');

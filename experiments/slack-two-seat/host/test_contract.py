@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from host import client, server
-from host.contract import compact, event, exact, fixtures, manifest, sha, verify_report
+from host.contract import BLOCKED, attempt_digest, compact, event, exact, fixtures, manifest, sha, verify_report
 
 SAMPLES = json.loads((Path(__file__).resolve().parent.parent / "tests/reports.json").read_bytes())
 
@@ -74,6 +74,41 @@ class Tests(unittest.TestCase):
             for name, text in [("peer", SAMPLES[peer]), *SAMPLES["bad" + seat]]:
                 with self.subTest(seat=seat, case=name), self.assertRaises(ValueError):
                     verify_report(seat, text)
+
+    def test_office_image_and_policies(self):
+        text = (server.ROOT / "Dockerfile").read_text()
+        rules = {}
+        for seat, desk in server.sys.modules["host.contract"].DESKS.items():
+            self.assertIn("/office/" + desk + "/tickets.json\n" + fixtures(seat)["tickets/week.json"] + "\nEOF", text)
+            policy = json.loads((server.ROOT / ("policy-" + seat + ".yaml")).read_bytes())["filesystem_policy"]
+            rules[seat] = policy["read_only"]
+            office = [p for p in policy["read_only"] + policy["read_write"] if p.startswith("/office")]
+            self.assertEqual(sorted(office), sorted(["/office/shared", "/office/" + desk]))
+            self.assertFalse(any(p.startswith("/office") or p == "/" for p in policy["read_write"]))
+        self.assertEqual(set(rules["A"]) ^ set(rules["B"]), {"/office/rainbow-sky", "/office/ning"})
+
+    def test_attempt_reports_only_a_real_refusal(self):
+        for seat, action, errno, ok in (("A", "peek", 13, True), ("B", "notice", 13, True), ("A", "peek", 0, False), ("A", "notice", 30, False)):
+            job = make(seat)
+            agent = client.Remote(CFG, seat, 1, job["id"], job["principal"], fixtures(seat))
+            head = dict(seat=seat, id=job["id"], generation=1, stream="9"*64, event=event(job), pin=pin(job))
+            records = [dict(head, stage="ready", snapshot=snapshot(seat), blocked=BLOCKED), dict(head, stage="allowed"),
+                       dict(head, stage="denied", state="spent", snapshot=snapshot(seat), errno=errno,
+                            actionHash=attempt_digest(seat, action)), dict(head, stage="clean")]
+            for n, item in enumerate(records, 1):
+                item["hostNs"] = n
+            proc = Mock(stdin=io.BytesIO(), stdout=io.BytesIO(b"".join(compact(r).encode()+b"\n" for r in records)))
+            proc.wait.return_value = proc.poll.return_value = 0
+            with patch.object(client.sp, "Popen", return_value=proc):
+                agent.begin()
+                agent.authorize(False)
+                if ok:
+                    self.assertEqual(agent.attempt(action)["errno"], 13)
+                    agent.close()
+                else:
+                    with self.assertRaises(ValueError):
+                        agent.attempt(action)
+                    agent.timer.cancel()
 
     def test_replay_and_generation(self):
         job = make()
@@ -154,7 +189,7 @@ class Tests(unittest.TestCase):
             agent = client.Remote(CFG, seat, 1, job["id"], job["principal"], inputs)
             digest = sha(compact(["oaa-action-v1","oaa_write","reports/weekly-report.md",report]).encode())
             head = dict(seat=seat, id=job["id"], generation=1, stream="9"*64, event=event(job), pin=pin(job))
-            records = [dict(head, stage="ready", snapshot=snapshot(seat), blocked=[30,30,13,30,13]),
+            records = [dict(head, stage="ready", snapshot=snapshot(seat), blocked=BLOCKED),
                        dict(head, stage="suspended" if stop else "allowed"),
                        dict(head, stage="blocked" if stop else "written", state="revoked" if stop else "spent",
                             snapshot=snapshot(seat, not stop), actionHash="EMPTY" if stop else digest),
@@ -192,7 +227,7 @@ class Tests(unittest.TestCase):
         sess.pin = p
         ledger = server.Ledger(":memory:", job)
         self.addCleanup(ledger.db.close)
-        opened = dict(seat="A", stream=token, blocked=[30,30,13,30,13], values=list(sess.inputs.values()))
+        opened = dict(seat="A", stream=token, blocked=BLOCKED, values=list(sess.inputs.values()))
         worker = Mock(stdout=io.BytesIO(compact(opened).encode() + b"\n"))
         report = SAMPLES["A"]
         digest = sha(compact(["oaa-action-v1","oaa_write","reports/weekly-report.md",report]).encode())

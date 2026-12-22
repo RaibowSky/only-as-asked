@@ -2,7 +2,7 @@
 // The socket owner must attest metadata, never trust it in an event or model output.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
-import {parseRequest} from './request.mjs';
+import {parseRequest,canRun} from './request.mjs';
 export function check(ok){ if(!ok) throw Error('Slack admission blocked'); }
 export const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const id=(v,p)=> typeof v==='string' && v.startsWith(p) && /^[A-Z][A-Z0-9]{8,18}$/.test(v);
@@ -82,7 +82,12 @@ function member(c,job,identity){
 export const RECEIVED='收到，正在準備交班報告。';
 export const RECEIVED_EN='Got it. Preparing your handoff.';
 // Fixed texts only. The request picks a language, never any content.
-export const receivedFor=text=>/[a-z]/i.test(text)?RECEIVED_EN:RECEIVED;
+export const TRYING='收到，正在你的沙盒裡嘗試。';
+export const TRYING_EN='Got it. Trying that in your sandbox.';
+export const receivedFor=text=>{
+ const report=parseRequest(text)?.kind==='report',english=/^[\x20-\x7e’]+$/.test(text);
+ return report?(english?RECEIVED_EN:RECEIVED):(english?TRYING_EN:TRYING);
+};
 export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
  const c=routes(bindings);
  check(typeof store==='string' && store && store!==':memory:' && lanes.A!==lanes.B &&
@@ -119,7 +124,7 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
    let generation;
    if(guarded){
      try{
-       check(parseRequest(job.text).kind==='report');
+       check(canRun(parseRequest(job.text),seat));
        generation=guards[seat].capture(job);
        check(Number.isSafeInteger(generation)&&generation>0);
      }catch{

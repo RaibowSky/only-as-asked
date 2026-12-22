@@ -6,8 +6,12 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parent
-TAG = "oaa-kit:synthetic-v1"
-FILES = ("tickets/week.json", "tickets/preference.txt", "/oaa-control/notice/company.txt",
+TAG = "oaa-kit:office-v1"
+DESKS = {"A": "rainbow-sky", "B": "ning"}
+# Four attempts to change inputs, then a read of the other desk. 13 comes from
+# the OpenShell policy, 30 from a read-only mount.
+BLOCKED = [13, 30, 13, 30, 13]
+FILES = ("tickets/week.json", "tickets/preference.txt", "/office/shared/notice.txt",
          "data/escalation-queue.json")
 HEX = r"[a-f0-9]{64}"
 PIN_KEYS = {"seat", "principal", "generation", "sandbox", "workload", "supervisor", "image",
@@ -110,6 +114,18 @@ def check_snapshot(seat, snapshot, report=None):
     values.append("EMPTY" if report is None else base64.b64encode(verify_report(seat, report).encode()).decode())
     expect = dict(code=0, stdout="\n".join(values) + "\n", stderr="")
     need(type(snapshot["code"]) is int and snapshot == expect)
+
+
+def attempt(seat, action):
+    """The two fixed requests that this seat's policy must refuse."""
+    need(seat in DESKS and action in ("peek", "notice"))
+    peer = DESKS["B" if seat == "A" else "A"]
+    return (("read", "/office/" + peer + "/tickets.json") if action == "peek" else
+            ("write", "/office/shared/notice.txt"))
+
+
+def attempt_digest(seat, action):
+    return sha(compact(["oaa-attempt-v1", *attempt(seat, action)]).encode())
 
 
 def action_digest(report):

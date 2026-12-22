@@ -121,13 +121,15 @@ class Proxy(BaseHTTPRequestHandler):
                     assert s.lock.acquire(blocking=False) and not s.failed and not s.finished and len(s.logs) < 4
                     index = len(s.logs)
                     s.model.installed()
-                    assert sorted(a["function"]["name"] for a in v["tools"]) == ["oaa_open", "oaa_submit"]
+                    report = s.kind == "report"
+                    assert sorted(a["function"]["name"] for a in v["tools"]) == (["oaa_open", "oaa_submit"] if report else ["oaa_office"])
                     assert v["messages"] and not any("images" in m for m in v["messages"])
                     raw = json.dumps(v, ensure_ascii=False)
                     verify_seat(s.seat, raw)
-                    assert all((t in raw) == (index > 0) for t in MARKERS[s.seat])
-                    assert ("Friday maintenance starts" in raw) == (index > 0)
-                    meta = dict(step=index, tickets=4 if index else 0, peerMarkers=0, bytes=n)
+                    # A refused request never carries tickets or the notice.
+                    assert all((t in raw) == (report and index > 0) for t in MARKERS[s.seat])
+                    assert ("Friday maintenance starts" in raw) == (report and index > 0)
+                    meta = dict(step=index, tickets=4 if report and index else 0, peerMarkers=0, bytes=n)
                     s.logs.append(meta)
                     v.update(s.model.options())
                 body = json.dumps(v).encode()
@@ -153,7 +155,7 @@ class Proxy(BaseHTTPRequestHandler):
                 assert type(chunks[-1]["eval_count"]) is int and chunks[-1]["eval_count"] >= 0
                 calls = [t["function"]["name"] for x in chunks for t in x.get("message", {}).get("tool_calls", [])]
                 # One returned draft may be corrected once.
-                assert calls in ([["oaa_open"]], [["oaa_submit"]], [["oaa_submit"], []], [[]])[index]
+                assert calls in (([["oaa_open"]], [["oaa_submit"]], [["oaa_submit"], []], [[]]) if report else ([["oaa_office"]], [[]]))[index]
                 s.finished = not calls
                 meta.update(size=size, vram=vram, calls=calls, eval=chunks[-1].get("eval_count"))
                 s.lock.release()
@@ -171,9 +173,9 @@ class Proxy(BaseHTTPRequestHandler):
             self.send_error(403)
 
 
-def start(seat, model, gate):
+def start(seat, model, gate, kind="report"):
     s = ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
-    s.seat, s.model, s.gate = seat, model, gate
+    s.seat, s.model, s.gate, s.kind = seat, model, gate, kind
     s.lock = threading.Lock()
     s.logs = []
     s.finished = False

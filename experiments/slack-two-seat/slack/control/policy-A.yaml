@@ -10,8 +10,8 @@
       "/dev/urandom",
       "/var/log",
       "/home/ubuntu",
-      "/oaa-control/A",
-      "/oaa-control/notice"
+      "/office/rainbow-sky",
+      "/office/shared"
     ],
     "read_write": [
       "/tmp",

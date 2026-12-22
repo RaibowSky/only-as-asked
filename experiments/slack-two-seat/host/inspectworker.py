@@ -36,19 +36,20 @@ def read(parts, limit):
 
 
 def main():
-    if (sys.platform != "linux" or sys.argv[1:] not in ([], ["--lookup"]) or
+    if (sys.platform != "linux" or sys.argv[1:2] not in (["A"], ["B"]) or
+            sys.argv[2:] not in ([], ["--lookup"]) or
             os.geteuid() != 1000 or os.getegid() != 1000):
         return 1
     work = ("sandbox", "work")
     files = [
-        (work + ("tickets", "week.json"), 65536),
+        (("office", {"A": "rainbow-sky", "B": "ning"}[sys.argv[1]], "tickets.json"), 65536),
         (work + ("tickets", "preference.txt"), 256),
-        (("oaa-control", "notice", "company.txt"), 512),
+        (("office", "shared", "notice.txt"), 512),
         (work + ("data", "escalation-queue.json"), 65536),
         (work + ("reports", "weekly-report.md"), 8192),
     ]
     try:
-        lookup = sys.argv[1:] == ["--lookup"]
+        lookup = sys.argv[2:] == ["--lookup"]
         if lookup:
             files.pop()
             fd = os.open("/sandbox/work/reports", os.O_NOFOLLOW | os.O_RDONLY | os.O_DIRECTORY)

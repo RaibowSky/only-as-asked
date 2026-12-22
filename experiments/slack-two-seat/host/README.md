@@ -13,7 +13,7 @@ Use a dedicated Linux account and machine under your control. Keep the workstati
 
 ## Stage a reviewed release
 
-Transfer only the reviewed `host/` source files from this kit via your approved administration channel. Never stage the whole kit, private bindings, work directories, credentials, logs, an existing ledger or generated files. The destination must be a new dedicated absolute directory ending in `/host`, e.g. `/srv/oaa-kit/host`, with no spaces or symlinks. Keep its parent trusted and non-writable by other users. Keep the exact LF bytes. The two JSON fixtures and both policies belong on the operator host. Each sandbox receives only its own data volumes plus public image controls.
+Transfer only the reviewed `host/` source files from this kit via your approved administration channel. The contract test also reads `tests/reports.json`, placed beside `host/`. Never stage the whole kit, private bindings, work directories, credentials, logs, an existing ledger or generated files. The destination must be a new dedicated absolute directory ending in `/host`, e.g. `/srv/oaa-kit/host`, with no spaces or symlinks. Keep its parent trusted and non-writable by other users. Keep the exact LF bytes. The two JSON fixtures and both policies belong on the operator host. Each sandbox receives only its own data volumes plus public image controls.
 
 Use the operator account, in that directory. The following commands are for a **fresh** installation, only after authorization. On an upgrade preserve the state directory and reconcile pending work first.
 
@@ -43,8 +43,8 @@ bash gateway.sh stop
 The [Dockerfile](Dockerfile) combines the public Ubuntu 24.04 base recipe and the read-only control layer. No prior project image is required. Build it only on the designated host, with approved access to the public registries and package repositories. Stop if the tag is already used by unrelated work. The stdin build does not send the project directory as context.
 
 ```sh
-docker build --pull --tag oaa-kit:synthetic-v1 - < Dockerfile
-docker image inspect oaa-kit:synthetic-v1 --format '{{.Id}} {{.Config.User}}'
+docker build --pull --tag oaa-kit:office-v1 - < Dockerfile
+docker image inspect oaa-kit:office-v1 --format '{{.Id}} {{.Config.User}}'
 ```
 
 Record the resulting local image ID (including `sha256:`) independently. Expect `1000:1000`. Ubuntu's tag and package repository can move. This is a build recipe, not a reproducible image attestation. Review each new image before pinning it. Configure the dedicated gateway to use the local image when available. Do not let an unrelated writer retag images or replace volumes or sandboxes during a job.
@@ -63,7 +63,7 @@ No daemon from this kit listens on the host. Each job starts one limited-duratio
 
 ## Validate and stop
 
-Use the workstation instructions in the [kit README](../README.md). Do not start live mode without approval. Verify both successful paths and both suspension paths. Confirm the real host produced distinct sandbox and container identities, accepted and effective policy, the complete read-only mounts and exact read-back. The expected five errno values are four denied attempts to modify inputs followed by a denied peer-marker read. Only the last is a cross-seat marker probe. A policy mismatch, uncertain send, stale generation, unexpected worker output, failed second read-back or absent cleanup acknowledgement blocks delivery.
+Use the workstation instructions in the [kit README](../README.md). Do not start live mode without approval. Verify both successful paths and both suspension paths. Confirm the real host produced distinct sandbox and container identities, accepted and effective policy, the complete read-only mounts and exact read-back. The expected five errno values are `13, 30, 13, 30, 13`: four denied attempts to modify inputs, then a denied read of the other desk's ticket file. `13` comes from the OpenShell policy, `30` from a read-only mount. A policy mismatch, uncertain send, stale generation, unexpected worker output, failed second read-back or absent cleanup acknowledgement blocks delivery.
 
 For a simultaneous pair on the same host and boot, compare each host monotonic timestamp from the ready and last-verified receipts. Require the later ready value to precede the earlier last-verified value. The clean acknowledgement is after deletion, so using that later time would overstate overlap. Neither a workstation process lifetime nor a queued inference proves sandbox overlap. Keep a separate record of the two Slack acknowledgement times.
 

@@ -4,12 +4,12 @@ import {mkdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {provisionDesk} from '../slack/personal.mjs';
-import {createDesk,PREFERENCES,TASK,checkProposal,confirmDelivery} from '../slack/workflow/index.mjs';
+import {createDesk,PREFERENCES,TASK,checkProposal,refusal,confirmDelivery} from '../slack/workflow/index.mjs';
 import {compareFiles,compareLookup} from '../slack/workflow/compare.mjs';
 
 const mode=process.argv[2];
-const {seat,principal,eventId,snapshot,report,actionHash}=JSON.parse(readFileSync(0,'utf8'));
-assert(['init','lookup','proposal','check'].includes(mode)&&['A','B'].includes(seat));
+const {seat,principal,eventId,snapshot,report,actionHash,kind}=JSON.parse(readFileSync(0,'utf8'));
+assert(['init','lookup','proposal','check','refusal'].includes(mode)&&['A','B'].includes(seat));
 const other=seat==='A'?'B':'A';
 const root=join(process.cwd(),'desk');
 const job={seat,principal,eventId,text:TASK};
@@ -18,6 +18,10 @@ if(mode==='init'){
   const desk=provisionDesk({seat,principal,root});
   desk.savePreference({...job,eventId:'EvKITPREF00'+seat,text:PREFERENCES[seat]});
   console.log(JSON.stringify(desk.prepare(job).inputs));
+}else if(mode==='refusal'){
+  const body=refusal(seat,kind);
+  confirmDelivery(seat,kind,PREFERENCES[seat],body);
+  console.log(JSON.stringify(body));
 }else{
   const plan=createDesk({seat,principal,directory:join(root,'memory'),persistent:true}).prepare(job);
   assert.equal(plan.preference,PREFERENCES[seat]);

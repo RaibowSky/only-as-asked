@@ -10,8 +10,8 @@
       "/dev/urandom",
       "/var/log",
       "/home/ubuntu",
-      "/oaa-control/B",
-      "/oaa-control/notice"
+      "/office/ning",
+      "/office/shared"
     ],
     "read_write": [
       "/tmp",

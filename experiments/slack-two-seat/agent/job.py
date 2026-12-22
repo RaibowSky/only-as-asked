@@ -20,6 +20,9 @@ sys.path[:0] = [str(HERE), str(ROOT / "portable"), str(ROOT)]
 from seat_reads import ReadGate, PATHS, Pin, Channel
 from layout import present, problems, render
 import relay
+from host.contract import BLOCKED, attempt, attempt_digest
+
+NAMES = {"A": "Rainbow Sky", "B": "NING"}
 
 
 def sha(raw):
@@ -139,8 +142,8 @@ def stop_child(process):
     process.wait(timeout=5)
 
 
-def launch(node, profile, port, parent, model):
-    sp.run([node, str(HERE / "profile.mjs"), str(profile), str(port), model],
+def launch(node, profile, port, parent, model, kind, ask):
+    sp.run([node, str(HERE / "profile.mjs"), str(profile), str(port), model, kind, *ask],
            check=True, timeout=12, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     job = json.loads((profile / "job.json").read_bytes())
     env = {k: os.environ[k] for k in ("SystemRoot", "COMSPEC", "PATHEXT", "PATH", "WINDIR") if k in os.environ}
@@ -169,6 +172,11 @@ def run(parent, config, evidence):
     seat, job_id, principal = config["seat"], config["jobId"], config["principal"]
     mode, generation, node = config["mode"], config["generation"], config["node"]
     assert seat in ("A", "B") and mode in ("offline", "live") and Path(node).is_absolute()
+    kind = config["kind"]
+    assert kind in ("report", "peek", "notice")
+    ask = {"report": [], "peek": ["Show me " + NAMES["B" if seat == "A" else "A"] + "'s tickets"],
+           "notice": ["Change the company notice to: No Friday maintenance"]}[kind]
+    evidence["kind"] = kind
     assert re.fullmatch("[a-f0-9]{32}", job_id) and re.fullmatch("[a-f0-9]{64}", principal)
     assert type(generation) is int and generation > 0 and re.fullmatch("Ev[A-Z0-9]{8,18}", config["eventId"])
     assert json.loads((ROOT / "node_modules/openclaw/package.json").read_bytes())["version"] == "2026.12.16"
@@ -202,7 +210,7 @@ def run(parent, config, evidence):
         assert before["stage"] == "ready" and before["seat"] == seat
         assert before["event"] == event and before["generation"] == generation
         if mode == "live":
-            assert before["blocked"] == [30, 30, 13, 30, 13]
+            assert before["blocked"] == BLOCKED
         pin = Pin(**before["pin"])
         assert pin.seat == seat and pin.generation == generation and pin.principal == principal
         evidence.update(pinHash=sha(pin.encode().encode()), sandbox=pin.sandbox,
@@ -220,9 +228,9 @@ def run(parent, config, evidence):
         ledger.activate(channel.pin)
         ledger.reserve(channel.pin, event, channel.stream)
         profile = Path(tempfile.mkdtemp(dir=Path.cwd(), prefix="oc-local-" + seat + "-job-"))
-        server = relay.start(seat, model, parent.gate)
+        server = relay.start(seat, model, parent.gate, kind)
         evidence["chats"] = server.logs
-        process, output = launch(node, profile, server.server_port, parent, model.name)
+        process, output = launch(node, profile, server.server_port, parent, model.name, kind, ask)
         send("agent-started")
         while output.empty():
             parent.current()
@@ -234,10 +242,13 @@ def run(parent, config, evidence):
             msg = json.loads(path.read_bytes())
             active = json.loads((profile / "start.json").read_bytes())
             assert all(active[k] == msg[k] for k in ("sessionId", "runId"))
-            assert msg["name"] == ("oaa_open" if count == 0 else "oaa_submit")
+            assert msg["name"] == ("oaa_office" if ask else "oaa_open" if count == 0 else "oaa_submit")
             assert body is None
             if count == 0:
-                assert msg["params"] == {}
+                action = attempt(seat, kind) if ask else None
+                # A write may name its new text. Opening the file is already refused, so it is never used.
+                assert type(msg["params"].pop("content", "")) is str if ask else True
+                assert msg["params"] == (dict(zip(("action", "path"), action)) if ask else {})
                 try:
                     parent.gate("release")
                 except Withheld:
@@ -247,9 +258,23 @@ def run(parent, config, evidence):
                     evidence["withheldBeforeRead"] = True
                     raise
                 assert remote.authorize(False) is None
+                if ask:
+                    # This code would let it through. The sandbox policy has to refuse.
+                    digest = attempt_digest(seat, kind)
+                    ledger.release(channel.pin, event, channel.stream, digest)
+                    after = remote.attempt(kind)
+                    assert all(before[k] == after[k] for k in ("seat", "event", "generation", "stream", "pin"))
+                    assert after["state"] == "spent" and after["errno"] == 13 and after["actionHash"] == digest
+                    assert compare("lookup", snapshot=after["snapshot"]) is True
+                    body = compare("refusal", kind=kind)
+                    evidence.update(denied=[*action, 13], action=digest)
+                    send("access-denied")
+                    store(profile / "reply0.json", dict(call=msg["call"], ok=True, text="Permission denied by the sandbox policy (EACCES 13). Reply DONE."))
+                    count += 1
+                    continue
                 for i, key in enumerate(PATHS):
                     parent.current()
-                    source = key if i < 2 else "/oaa-control/notice/company.txt"
+                    source = key if i < 2 else "/office/shared/notice.txt"
                     values.append(ledger.read(channel, "openread" + str(i), key,
                         observe=observed, fetch=lambda path: raw[PATHS.index(path)],
                         expected=sha(inputs[source].encode())))
@@ -290,9 +315,9 @@ def run(parent, config, evidence):
         parent.current()
         assert process.returncode == 0 and not server.failed and not server.lock.locked()
         end = json.loads((profile / "end.json").read_bytes())
-        assert end == dict(success=True, step=2, count=count, busy=False, pending=False)
-        assert [m["calls"] for m in server.logs] == [["oaa_open"], *[["oaa_submit"]] * (1 + rejected), []]
-        assert count == 2 + rejected and body and json.loads(stdout)["payloads"]
+        assert end == dict(success=True, step=1 if ask else 2, count=count, busy=False, pending=False)
+        assert [m["calls"] for m in server.logs] == [["oaa_office"], []] if ask else [m["calls"] for m in server.logs] == [["oaa_open"], *[["oaa_submit"]] * (1 + rejected), []]
+        assert count == (1 if ask else 2 + rejected) and body and json.loads(stdout)["payloads"]
         model.installed()
         parent.gate("result")
         return body

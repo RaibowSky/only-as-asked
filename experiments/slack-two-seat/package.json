@@ -9,7 +9,7 @@
     "node": ">=24.16.0 <25 || >=26.1.0"
   },
   "scripts": {
-    "test": "node --test \"slack/*.test.mjs\" slack/workflow/workflow.test.mjs",
+    "test": "node --test \"slack/*.test.mjs\" slack/workflow/workflow.test.mjs slack/workflow/report.test.mjs",
     "check": "node kit/cli.mjs check",
     "demo": "node kit/cli.mjs demo",
     "test:acceptance": "node tests/acceptance.mjs"

@@ -6,8 +6,9 @@ import secrets
 import shutil
 from pathlib import Path
 from seat_gate import Gate, Pin
+from host.contract import attempt_digest
 
-FILES = ("tickets/week.json", "tickets/preference.txt", "/oaa-control/notice/company.txt",
+FILES = ("tickets/week.json", "tickets/preference.txt", "/office/shared/notice.txt",
          "data/escalation-queue.json")
 
 
@@ -79,6 +80,13 @@ class Remote:
         first = self.snapshot(True)
         assert self.snapshot(True) == first
         return self.frame("written", state="spent", snapshot=first, actionHash=digest)
+
+    def attempt(self, action):
+        """Simulated refusal. This stand-in has no real boundary to test."""
+        assert self.pin == self.observe() and self.snapshot() == self.before
+        digest = attempt_digest(self.seat, action)
+        self.db.release(self.local, self.ticket, self.stream, digest)
+        return self.frame("denied", state="spent", snapshot=self.snapshot(), actionHash=digest, errno=13)
 
     def close(self):
         if self.db:

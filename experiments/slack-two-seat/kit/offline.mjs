@@ -1,14 +1,16 @@
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {office} from './lanes.mjs';
-import {receiver,RECEIVED,RECEIVED_EN,check} from '../slack/receiver.mjs';
+import {receiver,RECEIVED,RECEIVED_EN,TRYING,TRYING_EN,check} from '../slack/receiver.mjs';
 import {config,identity,envelope,receipt} from '../slack/fixtures.mjs';
-import {confirmDelivery,PREFERENCES} from '../slack/workflow/index.mjs';
+import {parseRequest} from '../slack/request.mjs';
+import {confirmDelivery,refusal,PREFERENCES} from '../slack/workflow/index.mjs';
 
-export function example(seat){
+export function example(seat,text){
   check(['A','B'].includes(seat));
   const frame=envelope(seat,1),id=randomBytes(8).toString('hex').toUpperCase();
   const now=Math.floor(Date.now()/1000);
+  if(text){check(parseRequest(text));frame.payload.event.text=text}
   frame.envelope_id='offline-'+id;
   frame.payload.event_id='Ev'+id;
   frame.payload.event_time=now;
@@ -21,14 +23,15 @@ export function offline({namespace,observe=()=>{},pause}={}){
     send(message){
       const seat=['A','B'].find(s=>config.members[s].dm===message.channel);
       check(seat);
-      if([RECEIVED,RECEIVED_EN].includes(message.text))observe({stage:'ack',seat});
+      if([RECEIVED,RECEIVED_EN,TRYING,TRYING_EN].includes(message.text))observe({stage:'ack',seat,text:message.text});
       else{
-        confirmDelivery(seat,'report',PREFERENCES[seat],message.text);
-        observe({stage:'report',seat,body:message.text});
+        const kind=['peek','notice'].find(k=>refusal(seat,k)===message.text)??'report';
+        confirmDelivery(seat,kind,PREFERENCES[seat],message.text);
+        observe({stage:kind==='report'?'report':'refusal',seat,body:message.text});
       }
       return receipt(message);
     }
   });
-  return {...o,accept:inbox.accept,request:seat=>inbox.accept(example(seat)).result,
+  return {...o,accept:inbox.accept,request:(seat,text)=>inbox.accept(example(seat,text)).result,
     async shutdown(){o.stop();await inbox.close();o.close()}};
 }

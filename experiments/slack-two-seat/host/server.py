@@ -10,7 +10,7 @@ import time
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from host.contract import (HEX, TAG, ROOT, check_action, check_pin, check_snapshot,
+from host.contract import (BLOCKED, HEX, TAG, ROOT, attempt_digest, check_action, check_pin, check_snapshot,
                            compact, event, exact, fixtures, need, validate)
 
 
@@ -145,7 +145,7 @@ class Session:
 
     def seed(self):
         for kind in ("tickets", "data"):
-            files = {k.split("/")[1]: v for k, v in self.inputs.items() if k.startswith(kind + "/")}
+            files = {k.split("/")[1]: v for k, v in self.inputs.items() if k.startswith(kind + "/") and k != "tickets/week.json"}
             rev = exact([self.job, kind, files])
             name = "oaa-" + self.workspace + "-" + kind + "-" + rev
             labels = {"openshell.ai/sandbox-attachable": "true",
@@ -218,7 +218,7 @@ class Session:
 
     def snapshot(self, report=None):
         self.observe()
-        proc = sp.run(self.argv("inspectworker.py", *(["--lookup"] if report is None else [])),
+        proc = sp.run(self.argv("inspectworker.py", self.seat, *(["--lookup"] if report is None else [])),
                       stdin=sp.DEVNULL, capture_output=True, timeout=32)
         need(proc.returncode == 0 and not proc.stderr)
         result = dict(code=0, stdout=proc.stdout.decode(), stderr="")
@@ -238,6 +238,8 @@ class Session:
         expected = {"op", "id", "seat", "stream"}
         if msg["op"] == "accept":
             expected.update({"report", "digest"})
+        elif msg["op"] == "attempt":
+            expected.add("action")
         need(set(msg) == expected)
         return msg
 
@@ -246,7 +248,7 @@ class Session:
         self.create()
         self.worker = sp.Popen(self.argv("worker.py", self.seat), stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL)
         opened = line(self.worker.stdout, 8192)
-        need(opened["seat"] == self.seat and opened["blocked"] == [30, 30, 13, 30, 13])
+        need(opened["seat"] == self.seat and opened["blocked"] == BLOCKED)
         need(opened["values"] == list(self.inputs.values()))
         self.stream = opened["stream"]
         ledger.pending(self.observe(), self.stream)
@@ -256,11 +258,16 @@ class Session:
         ledger.transition(self.observe(), self.stream, msg["op"])
         stop = msg["op"] == "suspend"
         self.emit("suspended" if stop else "allowed")
-        report = None
+        report = tried = None
         if stop:
             payload, expected = dict(abort=True), b"EMPTY"
         else:
-            msg = self.receive(("accept",))
+            msg = self.receive(("accept", "attempt"))
+        if not stop and msg["op"] == "attempt":
+            tried = attempt_digest(self.seat, msg["action"])
+            ledger.transition(self.observe(), self.stream, "accept", tried)
+            payload, expected = dict(attempt=msg["action"], digest=tried), (tried + " 13").encode()
+        elif not stop:
             report = check_action(self.seat, msg["report"], msg["digest"])
             ledger.transition(self.observe(), self.stream, "accept", msg["digest"])
             payload, expected = dict(report=report, digest=msg["digest"]), msg["digest"].encode()
@@ -269,6 +276,9 @@ class Session:
         need(self.worker.returncode == 0 and result.strip() == expected)
         back = self.snapshot(report)
         need(back == self.snapshot(report))
+        if tried:
+            self.emit("denied", state="spent", snapshot=back, actionHash=tried, errno=13)
+            return
         self.emit("blocked" if stop else "written", state="revoked" if stop else "spent",
                   snapshot=back, actionHash=expected.decode())
 
