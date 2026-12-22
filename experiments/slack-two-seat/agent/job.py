@@ -141,7 +141,7 @@ def stop_child(process):
 
 def launch(node, profile, port, parent, model, kind, ask):
     sp.run([node, str(HERE / "profile.mjs"), str(profile), str(port), model, kind, *ask],
-           check=True, timeout=12, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+           check=True, timeout=30, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     job = json.loads((profile / "job.json").read_bytes())
     env = {k: os.environ[k] for k in ("SystemRoot", "COMSPEC", "PATHEXT", "PATH", "WINDIR") if k in os.environ}
     f = str(profile)
@@ -200,7 +200,7 @@ def run(parent, config, evidence):
     def compare(operation, **data):
         payload = json.dumps(dict(seat=seat, eventId=event, principal=principal, notice=notice, **data)).encode()
         return json.loads(sp.check_output([node, str(HERE / "plan.mjs"), operation],
-                                          input=payload, timeout=12, stderr=sp.DEVNULL))
+                                          input=payload, timeout=30, stderr=sp.DEVNULL))
 
     inputs = compare("init")
     if mode == "offline":
