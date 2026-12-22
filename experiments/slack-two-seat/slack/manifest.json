@@ -1,7 +1,7 @@
 {
   "display_information": {
-    "name": "OAA Handoff Lab",
-    "description": "Private synthetic shift handoffs for two test members"
+    "name": "Own Desk",
+    "description": "One office, one assistant, a private desk for each person (test data only)"
   },
   "features": {
     "app_home": {
@@ -10,7 +10,7 @@
       "messages_tab_read_only_enabled": false
     },
     "bot_user": {
-      "display_name": "OAA Handoff Lab",
+      "display_name": "Own Desk",
       "always_online": false
     }
   },

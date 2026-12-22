@@ -1,3 +1,14 @@
+# Own Desk and Only As Asked
+
+Two projects from the OpenClaw Challenge live here.
+
+| Project | Question | Start |
+|---|---|---|
+| **Own Desk** | Can people share one OpenClaw assistant while NVIDIA OpenShell keeps each desk private? | [Shared office on Slack](experiments/slack-two-seat/README.md) |
+| **Only As Asked** | Can a sentence inside a ticket give an agent extra permission? | The rest of this page |
+
+They are separate programs. Own Desk does not load the plugin, and neither one's evidence covers the other.
+
 # Only As Asked
 
 [One-minute demo, original recording and evidence downloads](https://github.com/RaibowSky/only-as-asked/releases/tag/motion-v1) · [Demo guide](DEV_SUBMISSION.md)
@@ -11,8 +22,6 @@
 Only As Asked is an OpenClaw plugin for bounded support work. An authenticated task creates an Intent Contract. Before dispatch, the plugin checks the live OpenShell sandbox and consumes a single authorization for the exact action. The tool then runs in that sandbox. An operator can approve a specific draft once, and an independent reader checks the final report against the files left in the sandbox.
 
 > **Watch the same task survive two boundaries.** OpenShell denies the probe’s restricted read. The plugin refuses a queue edit that a separate sandbox can perform. The agent then saves a source-checked report. [See the measurements](BENCHMARKS.md) or [inspect the first controlled attempt](evidence/studies/frozen-v1/002.json).
-
-**Experiment** · [One office, one assistant, two people](experiments/slack-two-seat/README.md) lets two Slack accounts share an assistant while OpenShell keeps each desk private. It is separate from the filmed plugin and its evidence.
 
 ## Inspect a real run offline
 

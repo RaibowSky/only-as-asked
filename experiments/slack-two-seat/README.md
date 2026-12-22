@@ -1,6 +1,6 @@
-# One office, one assistant, two people · Slack experiment
+# Own Desk
 
-**An experiment beside the challenge entry, not part of the filmed demo or its evidence.** It does not load the Only As Asked plugin from the repository root. It reuses the same idea: a grant decides what may be read and sent, and the sandbox limits what code can reach. [What was tried on real Slack and OpenShell](docs/live-trial.md).
+**One office, one assistant, and a desk nobody else can open.** This is an experiment for exactly two people, not a production service. It does not load the Only As Asked plugin from the repository root. It reuses the same idea: a grant decides what may be read and sent, and the sandbox limits what code can reach. [What was tried on real Slack and OpenShell](docs/live-trial.md).
 
 ## The office
 

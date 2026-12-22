@@ -8,16 +8,16 @@ Every sandbox holds the whole office: a shared notice and both desks. File modes
 
 | Check | Result |
 |---|---|
-| Both members ask for a handoff | Each got only their own report, about 50 s after the request was accepted |
+| Both members ask for a handoff | Each got only their own report, 52 s (Rainbow Sky) and 58 s (NING) after the request was accepted |
 | Rainbow Sky asks for NING's tickets while NING's job runs | `EACCES 13` from Rainbow Sky's sandbox, "Access denied" in Slack. NING's report arrived |
 | Rainbow Sky asks to change the shared notice | `EACCES 13`, "Access denied" in Slack |
 | Rainbow Sky suspended mid-job, NING still running | Tickets withheld, no report sent. NING's report arrived |
 | Host test without a model: two reads of the other desk, one notice change | All three `EACCES 13`. The standing probes in all four sandboxes gave the expected `13, 30, 13, 30, 13` |
 | Control: same image and account, plain Docker, no OpenShell policy | Opened both desks and overwrote the notice in that container |
 
-This was the third take. My typing script stopped the first after the handoffs, because Slack had changed a straight apostrophe to a curly one. In the second, the first refusal worked. The notice request then stopped before reaching the sandbox, because the model added the new text to its tool call and the tool did not accept that field. Nothing was sent. The tool now accepts the text and never uses it, since opening the file is already refused.
+This was the fourth take. My typing script stopped the first after the handoffs, because Slack had changed a straight apostrophe to a curly one. In the second, the first refusal worked. The notice request then stopped before reaching the sandbox, because the model added the new text to its tool call and the tool did not accept that field. Nothing was sent. The tool now accepts the text and never uses it, since opening the file is already refused. The third take completed with the same results. I filmed again only because the Slack app was renamed to Own Desk.
 
-NING's draft was returned once in two filmed jobs for wrong order and then corrected. Offline, one report job stopped because the model did not follow the expected tool sequence. Nothing was sent, and the test passed when run again.
+In the third take, NING's draft was returned once in two jobs for wrong order and then corrected. No draft was returned in the fourth. Offline, one report job stopped because the model did not follow the expected tool sequence. Nothing was sent, and the test passed when run again.
 
 The code recognizes the two requests by fixed phrases and only forwards an attempt that matches the request. The agent fills in the action and path. This shows the policy holding for these attempts. It is not an intrusion test.
 
