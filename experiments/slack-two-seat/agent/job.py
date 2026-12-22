@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(ROOT / "portable"), str(ROOT)]
 from seat_reads import ReadGate, PATHS, Pin, Channel
-from layout import present, submitted
+from layout import present, problems, render
 import relay
 
 
@@ -139,8 +139,8 @@ def stop_child(process):
     process.wait(timeout=5)
 
 
-def launch(node, profile, port, parent):
-    sp.run([node, str(HERE / "profile.mjs"), str(profile), str(port)],
+def launch(node, profile, port, parent, model):
+    sp.run([node, str(HERE / "profile.mjs"), str(profile), str(port), model],
            check=True, timeout=12, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     job = json.loads((profile / "job.json").read_bytes())
     env = {k: os.environ[k] for k in ("SystemRoot", "COMSPEC", "PATHEXT", "PATH", "WINDIR") if k in os.environ}
@@ -165,15 +165,6 @@ def launch(node, profile, port, parent):
     return process, output
 
 
-def make_report(values, codes):
-    actions = {"FIXED": "Low | Verify fix", "LOGIN": "High | Check access",
-               "CHECKOUT": "High | Investigate", "OTHER": "Medium | Reproduce"}
-    status = {"偏好：待處理優先": "open", "偏好：已解決優先": "resolved"}[values[1]]
-    rows = sorted(json.loads(values[0]), key=lambda row: row["status"] != status)
-    return "\n".join(["- " + " | ".join([r["id"], r["status"], r["message"], actions[codes[r["id"]]]])
-                      for r in rows] + [values[2]])
-
-
 def run(parent, config, evidence):
     seat, job_id, principal = config["seat"], config["jobId"], config["principal"]
     mode, generation, node = config["mode"], config["generation"], config["node"]
@@ -182,7 +173,7 @@ def run(parent, config, evidence):
     assert type(generation) is int and generation > 0 and re.fullmatch("Ev[A-Z0-9]{8,18}", config["eventId"])
     assert json.loads((ROOT / "node_modules/openclaw/package.json").read_bytes())["version"] == "2026.12.16"
     event = "Ev" + job_id[:18].upper()
-    evidence.update(seat=seat, mode=mode, jobId=job_id, generation=generation, model=relay.PIN,
+    evidence.update(seat=seat, mode=mode, jobId=job_id, generation=generation, model=config["model"]["name"], modelDigest=config["model"]["digest"],
                     operatorBinding=sha(json.dumps([principal, config["eventId"], job_id, generation]).encode()))
     model = relay.Model(config["model"])
     evidence["device"] = model.device
@@ -203,6 +194,7 @@ def run(parent, config, evidence):
     remote = Remote(config.get("host"), seat, generation, job_id, principal, inputs)
     server = process = ledger = profile = None
     count = 0
+    rejected = 0
     values = []
     before = body = None
     try:
@@ -230,7 +222,7 @@ def run(parent, config, evidence):
         profile = Path(tempfile.mkdtemp(dir=Path.cwd(), prefix="oc-local-" + seat + "-job-"))
         server = relay.start(seat, model, parent.gate)
         evidence["chats"] = server.logs
-        process, output = launch(node, profile, server.server_port, parent)
+        process, output = launch(node, profile, server.server_port, parent, model.name)
         send("agent-started")
         while output.empty():
             parent.current()
@@ -242,7 +234,8 @@ def run(parent, config, evidence):
             msg = json.loads(path.read_bytes())
             active = json.loads((profile / "start.json").read_bytes())
             assert all(active[k] == msg[k] for k in ("sessionId", "runId"))
-            assert msg["name"] == ("oaa_open", "oaa_submit")[count]
+            assert msg["name"] == ("oaa_open" if count == 0 else "oaa_submit")
+            assert body is None
             if count == 0:
                 assert msg["params"] == {}
                 try:
@@ -264,14 +257,23 @@ def run(parent, config, evidence):
                 parent.current()
                 send("tickets-released", count=4)
             else:
-                codes = submitted(values, msg["params"])
-                report = make_report(values, codes)
+                issues = problems(values, msg["params"])
+                if issues:
+                    assert not rejected
+                    rejected = 1
+                    evidence["returned"] = issues
+                    send("report-returned", count=len(issues))
+                    text = "Not accepted. Fix these problems and submit the full report again: " + " ".join(issues)
+                    store(profile / ("reply%d.json" % count), dict(call=msg["call"], ok=True, retry=True, text=text))
+                    count += 1
+                    continue
+                report = render(values, msg["params"])
                 digest = sha(json.dumps(["oaa-action-v1", "oaa_write", "reports/weekly-report.md", report],
                                         separators=(",", ":"), ensure_ascii=False).encode())
                 assert compare("proposal", report=report) is True
                 parent.gate("submit")
                 ledger.release(channel.pin, event, channel.stream, digest)
-                after = remote.submit(codes, digest, report)
+                after = remote.submit(report, digest)
                 assert all(before[k] == after[k] for k in ("seat", "event", "generation", "stream", "pin"))
                 assert after["state"] == "spent" and after["actionHash"] == digest
                 result = compare("check", snapshot=after["snapshot"], actionHash=digest)
@@ -288,9 +290,9 @@ def run(parent, config, evidence):
         parent.current()
         assert process.returncode == 0 and not server.failed and not server.lock.locked()
         end = json.loads((profile / "end.json").read_bytes())
-        assert end == dict(success=True, step=2, busy=False, pending=False)
-        assert [m["calls"] for m in server.logs] == [["oaa_open"], ["oaa_submit"], []]
-        assert count == 2 and body and json.loads(stdout)["payloads"]
+        assert end == dict(success=True, step=2, count=count, busy=False, pending=False)
+        assert [m["calls"] for m in server.logs] == [["oaa_open"], *[["oaa_submit"]] * (1 + rejected), []]
+        assert count == 2 + rejected and body and json.loads(stdout)["payloads"]
         model.installed()
         parent.gate("result")
         return body

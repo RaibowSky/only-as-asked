@@ -11,6 +11,10 @@ export function childEnv(){
     if(process.env[key])env[key]=process.env[key];
   return env;
 }
+export const MODELS=Object.freeze({
+  'nemotron-3-super:cloud':{digest:'c6398e09afd407f9988333b6e48629c0afb143c1116f5f79e877552b68a684e4',devices:['cloud']},
+  'qwen3.5:4b':{digest:'2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd',devices:['cpu','gpu']}
+});
 const load=path=>JSON.parse(readFileSync(join(root,path),'utf8'));
 function shape(value,reference){
   check(value && typeof value==='object' && !Array.isArray(value) &&
@@ -25,7 +29,7 @@ export function settings(live=false){
   shape(cfg.model,{name:0,digest:0,url:0,device:0});
   shape(cfg.host,{ssh:0,sshConfig:0,destination:0,port:0,root:0,image:0});
   const m=cfg.model;
-  check(m.name==='qwen3.5:4b'&&m.digest==='2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd'&&['cpu','gpu'].includes(m.device));
+  check(Object.hasOwn(MODELS,m.name)&&MODELS[m.name].digest===m.digest&&MODELS[m.name].devices.includes(m.device));
   const url=new URL(m.url);
   check(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.origin===m.url&&Number(url.port)>=1024);
   check(cfg.python==='auto'||typeof cfg.python==='string'&&isAbsolute(cfg.python));
@@ -64,7 +68,8 @@ export function packages(){
 }
 export async function modelCheck(cfg){
   const {url,name,digest,device}=cfg.model;
-  for(const path of ['tags','ps']){
+  const cloud=device==='cloud';
+  for(const path of cloud?['tags']:['tags','ps']){
     const res=await fetch(url+'/api/'+path,{redirect:'error',signal:AbortSignal.timeout(5000)});
     check(res.ok);
     const {models}=await res.json();
@@ -72,8 +77,9 @@ export async function modelCheck(cfg){
     if(path==='ps'&&!models.length)return 'unloaded';
     const rows=path==='ps'?models:models.filter(x=>x.name===name);
     const [m]=rows;
-    check(rows.length===1&&m.name===name&&m.model===name&&m.digest===digest&&m.details?.format==='gguf'&&!m.remote_model&&!m.remote_host);
+    check(rows.length===1&&m.name===name&&m.model===name&&m.digest===digest&&(cloud?m.remote_host==='https://ollama.com'&&m.remote_model==='nemotron-3-super':
+      m.details?.format==='gguf'&&!m.remote_model&&!m.remote_host));
     if(path==='ps')check(m.size>0&&m.size_vram===(device==='gpu'?m.size:0));
   }
-  return 'resident';
+  return cloud?'cloud, released ticket text leaves this computer':'resident';
 }

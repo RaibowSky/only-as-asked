@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { policyDirectory } from "../../src/restrictions.ts";
 import { reportIssue } from "../../src/grounding.ts";
+import { writtenReport } from "./report.mjs";
 
 export const TASK = "依照我的偏好整理本週交班，附上公司公告";
 export const PREFERENCES = Object.freeze({ A: "偏好：待處理優先", B: "偏好：已解決優先" });
@@ -14,6 +15,8 @@ const notice = "Company notice: Friday maintenance starts at 18:00.";
 const outputPath = "reports/weekly-report.md";
 const hash = text => createHash("sha256").update(text).digest("hex");
 const prepared = new WeakSet();
+const personal = new WeakSet();
+const firstOf = preference => preference === PREFERENCES.A ? "open" : "resolved";
 
 function requireValid(condition) {
   if (!condition) throw Error("Slack handoff refused");
@@ -23,8 +26,8 @@ function requireValid(condition) {
 // trusted provisioning side copies one employee's private inputs to one desk.
 // Never stage the project tree (which contains both sets) into a workspace.
 const sources = {
-  A: "0c7844b1b13a574e840570c92e702ea80513a01e83f12f5e9ce708c2d32d5109",
-  B: "a5cba269c7a1e2b765102adc00be910a558929ebc25380d25e4256914e4e3891",
+  A: "273b7e5f7f05294a34ffdea27aa1bb934062363f65043d84a37bf531ef4e03b8",
+  B: "a4dcceab1cb6eca59e9de69e0f38c0fdfa54e854688c6e167d39970ce239b19d",
 };
 function tickets(seat, persistent) {
   requireValid(seat==='A'||seat==='B');
@@ -54,7 +57,7 @@ export function readPrivate(file) {
   const first = lstatSync(file, { bigint: true });
   const check = st => requireValid(st.isFile() && st.nlink === 1n &&
     st.ino === first.ino && st.dev === first.dev && st.ctimeNs === first.ctimeNs &&
-    st.size > 0n && st.size <= 512n && (!process.getuid ||
+    st.size > 0n && st.size <= 4096n && (!process.getuid ||
     (st.uid === BigInt(process.getuid()) && !(st.mode & 0o7177n))));
   check(first);
   const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
@@ -136,6 +139,7 @@ export function createDesk({ seat, principal, directory, persistent = false }) {
       ].join("\n");
       const plan = Object.freeze({ seat, principal, eventId, text, preference, inputs, outputPath, prompt });
       prepared.add(plan);
+      if (persistent) personal.add(plan);
       return plan;
     },
   });
@@ -146,7 +150,10 @@ export function createDesk({ seat, principal, directory, persistent = false }) {
 export function checkProposal(plan, target, report) {
   requireValid(prepared.has(plan) && target === outputPath && typeof report === "string" &&
     Buffer.byteLength(report, "utf8") <= 8192);
-  return checkRows(JSON.parse(plan.inputs["tickets/week.json"]),plan.preference,report);
+  const rows = JSON.parse(plan.inputs["tickets/week.json"]);
+  // Personal desks carry model-written reports. The older one-shot fixture keeps its fixed rows.
+  return personal.has(plan) ? writtenReport(rows, firstOf(plan.preference), notice, report) :
+    checkRows(rows, plan.preference, report);
 }
 
 // The operator verifies the actual returned bytes using the pinned synthetic
@@ -159,7 +166,7 @@ export function confirmDelivery(seat,kind,preference,body) {
     return;
   }
   requireValid(kind==='report');
-  checkRows(rows,preference,body);
+  writtenReport(rows,firstOf(preference),notice,body);
 }
 function checkRows(rows,preference,report){
   const target=outputPath;

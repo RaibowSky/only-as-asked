@@ -24,7 +24,7 @@ const record=summary=>{
 };
 console.log(namespace);
 function scan(dir,seat){
-  const peer=seat==='A'?/B-28[4-7]|B-HARBOR|偏好：已解決優先/:/A-73[1-4]|A-ORBIT|偏好：待處理優先/;
+  const peer=seat==='A'?/B-28[4-7]|偏好：已解決優先|List resolved tickets first/:/A-73[1-4]|偏好：待處理優先|List open tickets first/;
   for(const e of readdirSync(dir,{withFileTypes:true})){
     const path=join(dir,e.name);
     if(e.isDirectory())scan(path,seat);
@@ -52,14 +52,14 @@ async function perform(test,round,order,blocked,gate){
       const dir=join(o.folder,jobId),v=JSON.parse(readFileSync(join(dir,'evidence.json')));
       assert(v.mode==='offline'&&v.boundary==='fake'&&v.jobId===jobId&&v.seat===seat);
       assert(v.closedNs>v.readyNs&&!existsSync(join(dir,v.sandbox)));
-      assert(v.chats.length>0&&v.chats.every(c=>c.peerMarkers===0&&c.size>0&&c.vram===(v.device==='gpu'?c.size:0)));
+      assert(v.chats.length>0&&v.chats.every(c=>c.peerMarkers===0&&(v.device==='cloud'?c.size===null&&c.vram===null:c.size>0&&c.vram===(v.device==='gpu'?c.size:0))));
       scan(dir,seat);
       if(seat===blocked){
         assert.equal(v.status,'WITHHELD');
         if(gate==='release')assert(v.withheldBeforeRead&&v.chats.every(c=>!c.tickets));
         else assert(v.readback.unchanged===4&&v.pinHash===v.postPinHash);
       }else{
-        assert(v.status==='PASS'&&v.chats.length===3&&v.pinHash===v.postPinHash&&v.readback.unchanged===4&&v.readback.otherRejected);
+        assert(v.status==='PASS'&&v.chats.length===3+Number('returned' in v)&&v.pinHash===v.postPinHash&&v.readback.unchanged===4&&v.readback.otherRejected);
         assert(rows.some(m=>m.stage==='report'&&m.seat===seat&&m.sha256===v.readback.hash));
       }
       return v;

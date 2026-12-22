@@ -11,7 +11,7 @@ import {PREFERENCES} from '../slack/workflow/index.mjs';
 const namespace='test-'+randomBytes(6).toString('hex');
 const seats=['A','B'],counts={},events=[];
 const data=Object.fromEntries(seats.map(s=>[s,JSON.parse(readFileSync(
-  new URL('../slack/workflow/desk-'+s+'.json',import.meta.url)))]));
+  new URL('../slack/tickets-'+s+'.json',import.meta.url)))]));
 function inspect(s,text){
   const peer=s==='A'?'B':'A';
   for(const marker of [PREFERENCES[peer],...data[peer].tickets.flatMap(([id,,message])=>[id,message])]){

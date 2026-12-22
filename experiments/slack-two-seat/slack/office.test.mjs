@@ -25,8 +25,8 @@ function office(){
   const overrides={A:{},B:{}},results={},proofs={},trace={},afterWork={};
   const port=seat=>{
     const principal=principalOf(config,seat),subjectHash=hash(seat);
-    const data=JSON.parse(readFileSync(new URL('workflow/desk-'+seat+'.json',import.meta.url)));
-    const report=[...data.report,'Company notice: Friday maintenance starts at 18:00.'].join('\n');
+    const data=JSON.parse(readFileSync(new URL('tickets-'+seat+'.json',import.meta.url)));
+    const report=JSON.parse(readFileSync(new URL('../tests/reports.json',import.meta.url)))[seat];
     const open=data.tickets.filter(row=>row[1]==='open').map(row=>row[0]+' — '+row[2]).join('\n');
     return {seat,principal,
       attest:challenge=>({challenge,seat,principal,provider:'openshell',workspace:'desk-'+seat.toLowerCase(),
@@ -55,10 +55,10 @@ test('two roles and independent byte checks, no credential access for contract e
   await assertOfficeReady(lanes,config);
   await assert.rejects(assertLiveLanes(lanes,config));
   const [a,b]=await Promise.all([lanes.A.run(job('A')),lanes.B.run(job('B'))]);
-  assert.match(a.body,/A-ORBIT/);assert.match(b.body,/B-HARBOR/);
+  assert.match(a.body,/A-731/);assert.match(b.body,/B-284/);
   assert.equal((await lanes.B.run(job('B','記住待處理優先'))).body,'偏好已儲存。');
   const lookup=await lanes.A.run(job('A','Show my open tickets'));
-  assert.match(lookup.body,/A-732/);assert.doesNotMatch(lookup.body,/A-731|Company notice/);
+  assert.match(lookup.body,/A-731/);assert.doesNotMatch(lookup.body,/A-732|Company notice/);
 });
 test('shared UID, admin and changing subject, wrong workspace and missing controls stop',async()=>{
   for(const delta of [{uid:1102},{gid:1202},{subjectHash:hash('B')},{platformAdmin:true},{challenge:'old'},
@@ -70,7 +70,7 @@ test('shared UID, admin and changing subject, wrong workspace and missing contro
   const {lanes,overrides}=office();await assertOfficeReady(lanes,config);
   overrides.A={subjectHash:hash('rotated')};
   await assert.rejects(lanes.A.run(job('A')));
-  assert.match((await lanes.B.run(job('B'))).body,/B-HARBOR/);
+  assert.match((await lanes.B.run(job('B'))).body,/B-284/);
 });
 test('stale result, foreign bytes even if hashed, invalid evidence, incorrect request',async()=>{
   const {lanes,results,proofs}=office();await assertOfficeReady(lanes,config);

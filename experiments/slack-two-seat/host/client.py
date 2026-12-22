@@ -39,7 +39,7 @@ def command(config):
 class Remote:
     def __init__(self, config, seat, generation, job_id, principal, inputs):
         validate_config(config)
-        need(inputs == fixtures(seat)[0])
+        need(inputs == fixtures(seat))
         self.job = dict(seat=seat, generation=generation, id=job_id, principal=principal,
                         port=config["port"], image=config["image"], manifest=manifest(seat))
         validate(self.job)
@@ -53,7 +53,7 @@ class Remote:
         self.process.stdin.flush()
 
     def receive(self, stage):
-        raw = self.process.stdout.readline(16384)
+        raw = self.process.stdout.readline(32768)
         need(raw.endswith(b"\n"))
         value = json.loads(raw)
         need(value["stage"] == stage and value["seat"] == self.job["seat"] and value["id"] == self.job["id"])
@@ -70,7 +70,7 @@ class Remote:
             need(value["blocked"] == [30, 30, 13, 30, 13])
         need(value["stream"] == self.stream and value["pin"] == self.pin)
         if stage in ("ready", "written", "blocked"):
-            check_snapshot(self.job["seat"], value["snapshot"], written=stage == "written")
+            check_snapshot(self.job["seat"], value["snapshot"], self.report if stage == "written" else None)
         if stage in ("written", "blocked"):
             self.host_last_verified_ns = tick
         if stage == "clean":
@@ -104,12 +104,11 @@ class Remote:
             return result
         self.state = "allowed"
 
-    def submit(self, codes, digest, report=None):
+    def submit(self, report, digest):
         need(self.state == "allowed")
         self.state = "pending"
-        expected = check_action(self.job["seat"], codes, digest)
-        need(report is None or report == expected)
-        self.send("accept", codes=codes, digest=digest)
+        self.report = check_action(self.job["seat"], report, digest)
+        self.send("accept", report=report, digest=digest)
         result = self.receive("written")
         need(result["state"] == "spent" and result["actionHash"] == digest)
         self.finish()

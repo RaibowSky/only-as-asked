@@ -1,10 +1,10 @@
 {
   "python": "auto",
   "model": {
-    "name": "qwen3.5:4b",
-    "digest": "2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd",
+    "name": "nemotron-3-super:cloud",
+    "digest": "c6398e09afd407f9988333b6e48629c0afb143c1116f5f79e877552b68a684e4",
     "url": "http://127.0.0.1:11434",
-    "device": "gpu"
+    "device": "cloud"
   },
   "privateDir": "",
   "host": {

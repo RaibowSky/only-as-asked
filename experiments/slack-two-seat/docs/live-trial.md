@@ -2,6 +2,26 @@
 
 One operator controlled both Slack accounts. The tickets are synthetic. This is an experiment, not a production service.
 
+## Second trial: the model writes the report
+
+Setup: Windows 11, OpenClaw 2026.12.16, NVIDIA Nemotron 3 Super with thinking on through Ollama's cloud, a real Slack workspace in Socket Mode, and a separate Linux host with OpenShell 0.1.12. Ticket text reached the cloud model only after release. One filmed run of each case:
+
+| Check | Result |
+|---|---|
+| Both members ask about 1 s apart | Each got only their own report, in 55 s (A) and 60 s (B). Both sandboxes were up at the same time |
+| A suspended mid-job, B still running | The model made one call for A and it held no tickets. No report was sent. B got theirs |
+| A restored | A new request ran in a new sandbox and delivered |
+| Two sandboxes at once (host test, no model) | 6.3 s overlap by host clock. Five of five forbidden accesses denied in each of four sandboxes |
+| Old grant reused on the host | Refused |
+
+All four live reports passed the checks on the first draft. In the offline runs, 25 more passed. Three of those were first returned to the model and then corrected. One had the wrong order. Two used digits that were not in the ticket. Those two drafts were not kept, so they may only have written "five" as 5.
+
+**The checks don't catch everything.** One delivered report said labels print too low "despite fix in patch 8.2". The ticket only says the fix is unconfirmed. Structure, order, status and quoted text were right, so it passed.
+
+## First trial: fixed report text, local Qwen 3.5 4B
+
+In this earlier version the model only chose a label per ticket and code wrote the rows.
+
 Setup: Windows 11, OpenClaw 2026.12.16, local Ollama on GPU, a real Slack workspace in Socket Mode, and a separate Linux host with OpenShell 0.1.12. The image was built from the public Dockerfile.
 
 | Check | Result |

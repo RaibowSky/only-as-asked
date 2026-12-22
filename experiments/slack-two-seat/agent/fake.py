@@ -70,7 +70,7 @@ class Remote:
             self.db.suspend(self.local)
             return self.frame("blocked", state="revoked", snapshot=self.snapshot())
 
-    def submit(self, codes, digest, report):
+    def submit(self, report, digest):
         assert self.pin == self.observe() and self.snapshot() == self.before
         self.db.release(self.local, self.ticket, self.stream, digest)
         with (self.root / "report").open("xb") as f:

@@ -2,23 +2,23 @@
   "tickets": [
     [
       "A-731",
-      "resolved",
-      "Address label displaced. Fixed in patch."
+      "open",
+      "Checkout fails after the shipping step. The customer tried two cards on Tuesday and Wednesday. Both times the page returned to the cart with no error. They have not been able to pay."
     ],
     [
       "A-732",
-      "open",
-      "Checkout failed on cart A-ORBIT-731."
+      "resolved",
+      "Address labels printed one line too low on the 4x6 printer. Fixed in patch 8.2. The warehouse has not confirmed the new labels yet."
     ],
     [
       "A-733",
       "open",
-      "Invoice export has no PDF."
+      "Invoice export finishes, but the email has no PDF attached. The customer can still download the invoice from the account page."
     ],
     [
       "A-734",
       "resolved",
-      "Receipt sent twice. Fixed in patch."
+      "Receipts were sent twice for split shipments. Fixed in patch 8.2. No duplicates seen since Thursday."
     ]
   ]
 }

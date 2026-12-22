@@ -10,7 +10,9 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from host import client, server
-from host.contract import compact, event, exact, fixtures, manifest, sha
+from host.contract import compact, event, exact, fixtures, manifest, sha, verify_report
+
+SAMPLES = json.loads((Path(__file__).resolve().parent.parent / "tests/reports.json").read_bytes())
 
 CFG = dict(ssh="ssh", sshConfig="", destination="demo-host", root="/srv/kit/host", image="sha256:" + "a"*64, port=17670)
 
@@ -28,7 +30,7 @@ def pin(job):
 
 
 def snapshot(seat, written=False):
-    inputs, report = fixtures(seat)
+    inputs, report = fixtures(seat), SAMPLES[seat]
     data = [base64.b64encode(v.encode()).decode() for v in inputs.values()]
     data.append(base64.b64encode(report.encode()).decode() if written else "EMPTY")
     return dict(code=0, stdout="\n".join(data)+"\n", stderr="")
@@ -57,13 +59,21 @@ class Tests(unittest.TestCase):
         for seat, peer in [("A","B"),("B","A")]:
             s = make(seat)
             server.validate(s)
-            self.assertEqual(len(fixtures(seat)[0]), 4)
+            self.assertEqual(len(fixtures(seat)), 4)
             with self.assertRaises(ValueError):
-                client.Remote(CFG, seat, 1, s["id"], s["principal"], fixtures(peer)[0])
+                client.Remote(CFG, seat, 1, s["id"], s["principal"], fixtures(peer))
             with self.assertRaises(ValueError):
-                server.check_snapshot(seat, snapshot(peer, True), written=True)
+                server.check_snapshot(seat, snapshot(peer, True), SAMPLES[seat])
             with self.assertRaises(ValueError):
                 server.validate(dict(s, manifest="f"*64))
+
+    def test_written_report_samples(self):
+        # The JavaScript check runs the same samples in slack/workflow/report.test.mjs.
+        for seat, peer in (("A", "B"), ("B", "A")):
+            self.assertEqual(verify_report(seat, SAMPLES[seat]), SAMPLES[seat])
+            for name, text in [("peer", SAMPLES[peer]), *SAMPLES["bad" + seat]]:
+                with self.subTest(seat=seat, case=name), self.assertRaises(ValueError):
+                    verify_report(seat, text)
 
     def test_replay_and_generation(self):
         job = make()
@@ -140,7 +150,7 @@ class Tests(unittest.TestCase):
     def test_exchange_and_cleanup(self):
         for seat, stop in (("A",False),("B",True)):
             job = make(seat)
-            inputs, report = fixtures(seat)
+            inputs, report = fixtures(seat), SAMPLES[seat]
             agent = client.Remote(CFG, seat, 1, job["id"], job["principal"], inputs)
             digest = sha(compact(["oaa-action-v1","oaa_write","reports/weekly-report.md",report]).encode())
             head = dict(seat=seat, id=job["id"], generation=1, stream="9"*64, event=event(job), pin=pin(job))
@@ -157,8 +167,7 @@ class Tests(unittest.TestCase):
                 initial = agent.begin()
                 end = agent.authorize(stop)
                 if not stop:
-                    codes = {"A-731":"FIXED", "A-732":"CHECKOUT", "A-733":"OTHER", "A-734":"FIXED"}
-                    end = agent.submit(codes, digest, report)
+                    end = agent.submit(report, digest)
                 self.assertEqual(initial["pin"], end["pin"])
                 self.assertEqual(agent.state, "clean")
                 self.assertEqual((agent.host_ready_ns, agent.host_last_verified_ns, agent.host_clean_ns), (1, 3, 4))
@@ -185,11 +194,10 @@ class Tests(unittest.TestCase):
         self.addCleanup(ledger.db.close)
         opened = dict(seat="A", stream=token, blocked=[30,30,13,30,13], values=list(sess.inputs.values()))
         worker = Mock(stdout=io.BytesIO(compact(opened).encode() + b"\n"))
-        report = fixtures("A")[1]
+        report = SAMPLES["A"]
         digest = sha(compact(["oaa-action-v1","oaa_write","reports/weekly-report.md",report]).encode())
         read = dict(op="read", seat="A", id=job["id"], stream=token)
-        accepted = dict(read, op="accept", digest=digest,
-                        codes={"A-731":"FIXED", "A-732":"CHECKOUT", "A-733":"OTHER", "A-734":"FIXED"})
+        accepted = dict(read, op="accept", digest=digest, report=report)
         pipe = Mock(buffer=io.BytesIO((compact(read)+"\n"+compact(accepted)+"\n").encode()))
         with patch.object(server.sys, "stdin", pipe), patch.object(sess, "emit"), \
                 patch.object(sess, "seed"), patch.object(sess, "create"), \
@@ -205,7 +213,7 @@ class Tests(unittest.TestCase):
 
     def test_aborted_exchange_cannot_report_clean(self):
         job = make()
-        agent = client.Remote(CFG, "A", 1, job["id"], job["principal"], fixtures("A")[0])
+        agent = client.Remote(CFG, "A", 1, job["id"], job["principal"], fixtures("A"))
         agent.process = Mock()
         agent.timer = Mock()
         with self.assertRaises(ValueError):

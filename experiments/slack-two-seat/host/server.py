@@ -130,7 +130,7 @@ class Session:
         # OpenShell 0.1.12 allows 19 characters. The full job ID stays in the ledger.
         self.name = "kit-" + self.seat.lower() + "-" + job["id"][:12]
         self.policy = ROOT / ("policy-" + self.seat + ".yaml")
-        self.inputs, _ = fixtures(self.seat)
+        self.inputs = fixtures(self.seat)
         self.volumes, self.mounts = {}, []
         self.pin = self.worker = None
 
@@ -216,13 +216,13 @@ class Session:
                         "--", "/usr/bin/python3", "-I", "-S", "-B", "-u", "-c",
                         (ROOT / script).read_text(encoding="utf-8"), *args)
 
-    def snapshot(self, written=False):
+    def snapshot(self, report=None):
         self.observe()
-        proc = sp.run(self.argv("inspectworker.py", *([] if written else ["--lookup"])),
+        proc = sp.run(self.argv("inspectworker.py", *(["--lookup"] if report is None else [])),
                       stdin=sp.DEVNULL, capture_output=True, timeout=32)
         need(proc.returncode == 0 and not proc.stderr)
         result = dict(code=0, stdout=proc.stdout.decode(), stderr="")
-        check_snapshot(self.seat, result, written=written)
+        check_snapshot(self.seat, result, report)
         self.observe()
         return result
 
@@ -232,12 +232,12 @@ class Session:
                            hostNs=time.monotonic_ns(), **fields)), flush=True)
 
     def receive(self, accepted):
-        msg = line(sys.stdin.buffer)
+        msg = line(sys.stdin.buffer, 16384)
         need(msg["seat"] == self.seat and msg["stream"] == self.stream and msg["id"] == self.job["id"])
         need(msg["op"] in accepted)
         expected = {"op", "id", "seat", "stream"}
         if msg["op"] == "accept":
-            expected.update({"codes", "digest"})
+            expected.update({"report", "digest"})
         need(set(msg) == expected)
         return msg
 
@@ -256,18 +256,19 @@ class Session:
         ledger.transition(self.observe(), self.stream, msg["op"])
         stop = msg["op"] == "suspend"
         self.emit("suspended" if stop else "allowed")
+        report = None
         if stop:
             payload, expected = dict(abort=True), b"EMPTY"
         else:
             msg = self.receive(("accept",))
-            check_action(self.seat, msg["codes"], msg["digest"])
+            report = check_action(self.seat, msg["report"], msg["digest"])
             ledger.transition(self.observe(), self.stream, "accept", msg["digest"])
-            payload, expected = dict(codes=msg["codes"], digest=msg["digest"]), msg["digest"].encode()
+            payload, expected = dict(report=report, digest=msg["digest"]), msg["digest"].encode()
         payload.update(seat=self.seat, stream=self.stream)
         result, _ = self.worker.communicate(compact(payload).encode() + b"\n", timeout=30)
         need(self.worker.returncode == 0 and result.strip() == expected)
-        back = self.snapshot(written=not stop)
-        need(back == self.snapshot(written=not stop))
+        back = self.snapshot(report)
+        need(back == self.snapshot(report))
         self.emit("blocked" if stop else "written", state="revoked" if stop else "spent",
                   snapshot=back, actionHash=expected.decode())
 

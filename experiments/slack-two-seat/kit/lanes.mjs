@@ -123,6 +123,8 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
         check(!done&&line.length<=8192);
         const m=JSON.parse(line);
         if(m.stage==='gate'){
+          // One returned draft adds exactly one more model turn before submission.
+          if(m.gate==='model'&&gates[sequence]==='submit'&&gates.length===5)gates.splice(sequence,0,'model');
           check(['release','submit','model','result'].includes(m.gate)&&Number.isSafeInteger(m.seq)&&
             m.seq===sequence+1&&m.gate===gates[sequence]&&opened&&!closed);
           sequence=m.seq;
@@ -143,7 +145,7 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
         }else if(m.stage==='done'){
           done=m;
           note('worker-end',{pass:m.status==='PASS'});
-        }else if(['agent-started','tickets-released','report-verified','read-withheld','suspended'].includes(m.stage)){
+        }else if(['agent-started','tickets-released','report-returned','report-verified','read-withheld','suspended'].includes(m.stage)){
           if(m.stage==='report-verified')verified=true;
           note(m.stage);
         }

@@ -25,7 +25,7 @@ test("personal | independent mutable preferences survive restart with exact priv
   assert.equal(pa.preference, PREFERENCES.B);
   assert.equal(pb.preference, PREFERENCES.A);
   assert.equal(pa.inputs[NOTICE_PATH], pb.inputs[NOTICE_PATH]);
-  for (const [d, plan, forbidden] of [[a, pa, /B-HARBOR/], [b, pb, /A-ORBIT/]]) {
+  for (const [d, plan, forbidden] of [[a, pa, /B-28/], [b, pb, /A-73/]]) {
     assert.deepEqual(readdirSync(d.file("")).sort(), ["data", "reports", "tickets"]);
     assert.deepEqual(readdirSync(d.file("reports")), []);
     const week = readFileSync(d.file("tickets/week.json"), "utf8");
@@ -39,11 +39,12 @@ test("personal | independent mutable preferences survive restart with exact priv
     }
   }
   // Exercise original plan provenance and grounding for a non-default sort.
-  const answer = JSON.parse(readFileSync(new URL("./workflow/desk-A.json", import.meta.url))).report;
-  const reordered = [...answer.slice(2), ...answer.slice(0, 2), pa.inputs[NOTICE_PATH]].join("\n");
+  const answer = JSON.parse(readFileSync(new URL("../tests/reports.json", import.meta.url))).A;
+  const [head, one, two, three, four, notice] = answer.split("\n\n");
+  const reordered = [head, three, four, one, two, notice].join("\n\n");
   checkProposal(pa, pa.outputPath, reordered);
   assert.throws(() => checkProposal({ ...pa }, pa.outputPath, reordered));
-  assert.throws(() => checkProposal(pa, pa.outputPath, [...answer, pa.inputs[NOTICE_PATH]].join("\n")));
+  assert.throws(() => checkProposal(pa, pa.outputPath, answer));
   a.open().savePreference(a.request(4, PREFERENCES.A));
   const changed = a.open().prepare(a.request(5));
   assert.equal(changed.preference, PREFERENCES.A);

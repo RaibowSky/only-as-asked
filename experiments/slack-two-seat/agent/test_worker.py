@@ -15,7 +15,14 @@ import job
 import fake
 from seat_gate import Denied
 import relay
-from host.contract import fixtures
+from host.contract import fixtures, verify_report
+from layout import present, problems, render
+
+SAMPLES = json.loads((HERE.parent / "tests/reports.json").read_bytes())
+
+
+NAME = "qwen3.5:4b"
+PIN = relay.MODELS[NAME]
 
 
 class OfflineBoundary(TestCase):
@@ -37,7 +44,7 @@ class OfflineBoundary(TestCase):
 
     def launch(self, seat):
         inputs = self.plan(seat, "init")
-        self.assertEqual(inputs, fixtures(seat)[0])
+        self.assertEqual(inputs, fixtures(seat))
         remote = fake.Remote({}, seat, 4, "f" * 32, seat.lower() * 64, inputs)
         self.addCleanup(remote.close)
         initial = remote.begin()
@@ -60,13 +67,13 @@ class OfflineBoundary(TestCase):
         s = "A"
         remote = self.launch(s)
         remote.authorize(False)
-        report = fixtures(s)[1]
+        report = SAMPLES[s]
         self.assertTrue(self.plan(s, "proposal", report=report))
         with self.assertRaises(subprocess.CalledProcessError):
-            self.plan(s, "proposal", report=fixtures("B")[1])
+            self.plan(s, "proposal", report=SAMPLES["B"])
         digest = job.sha(json.dumps(["oaa-action-v1", "oaa_write", "reports/weekly-report.md", report],
                                     ensure_ascii=False, separators=(",", ":")).encode())
-        snap = remote.submit({}, digest, report)["snapshot"]
+        snap = remote.submit(report, digest)["snapshot"]
         confirmed = self.plan(s, "check", snapshot=snap, actionHash=digest)
         self.assertEqual(confirmed["hash"], job.sha(report.encode()))
         self.assertTrue(confirmed["otherRejected"])
@@ -74,14 +81,14 @@ class OfflineBoundary(TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             self.plan(s, "check", snapshot=snap, actionHash="0" * 64)
         with self.assertRaises(AssertionError):
-            remote.submit({}, digest, report)
+            remote.submit(report, digest)
 
     def test_suspended_job_cannot_write(self):
         s = "B"
         remote = self.launch(s)
         self.assertEqual(remote.authorize(True)["state"], "revoked")
         with self.assertRaises(Denied):
-            remote.submit({}, "0" * 64, fixtures(s)[1])
+            remote.submit(SAMPLES[s], "0" * 64)
         self.assertFalse((remote.root / "report").exists())
 
     def test_mutated_input_refused(self):
@@ -92,21 +99,68 @@ class OfflineBoundary(TestCase):
 
     def test_peer_ticket_messages_and_preferences_are_blocked_even_without_ids(self):
         for seat, peer in (("A", "B"), ("B", "A")):
-            inputs, report = fixtures(peer)
+            inputs, report = fixtures(peer), SAMPLES[peer]
             messages = [row["message"] for row in json.loads(inputs["tickets/week.json"])]
             for marker in [report, inputs["tickets/preference.txt"], *messages, *relay.MARKERS[peer]]:
                 with self.assertRaises(AssertionError):
                     relay.verify_seat(seat, "synthetic " + marker)
                 relay.verify_seat(peer, marker)
 
+    def draft(self, seat="A"):
+        rows = json.loads(fixtures(seat)["tickets/week.json"])
+        first = "open" if seat == "A" else "resolved"
+        level = lambda r: "Low" if r["status"] == "resolved" else "High" if r["id"] in ("A-731", "B-284") else "Medium"
+        rows.sort(key=lambda r: (r["status"] != first, level(r) != "High"))
+        urgent = next(r["id"] for r in rows if level(r) == "High")
+        return dict(headline=urgent + " blocks people right now.", items=[
+            dict(id=r["id"], status=r["status"], priority=level(r), what_happened=r["message"].split(". ")[0] + ".",
+                 next_step="Check it again on the next shift.", evidence=r["message"][:20]) for r in rows])
+
+    def test_draft_feedback_and_render(self):
+        for seat in "AB":
+            values = list(fixtures(seat).values())
+            self.assertNotIn("偏好", present(values))
+            good = self.draft(seat)
+            self.assertEqual(problems(values, good), [])
+            verify_report(seat, render(values, good))
+            self.assertTrue(self.plan(seat, "init"))
+            shutil.rmtree("desk")
+            changes = dict(evidence="This phrase is invented", status="closed", priority="Urgent", next_step="a <b> c d e f g",
+                           what_happened="It failed 9999 times today.", id="Z-999")
+            for key, value in changes.items():
+                bad = self.draft(seat)
+                bad["items"][0][key] = value
+                self.assertTrue(problems(values, bad), key)
+            for bad in (None, {}, dict(good, extra=1), dict(good, headline="Nothing urgent this week."),
+                        dict(good, items=good["items"][:3]), dict(good, items=good["items"][::-1]),
+                        dict(good, headline=good["headline"] + " See Z-123.")):
+                self.assertTrue(problems(values, bad))
+
+    def test_cloud_marker_is_required_and_exact(self):
+        name = "nemotron-3-super:cloud"
+        args = dict(url="http://127.0.0.1:11434", name=name, device="cloud", digest=relay.MODELS[name])
+        for bad in (dict(device="gpu"), dict(name="kimi-k3:cloud"), dict(digest=PIN)):
+            with self.assertRaises(AssertionError):
+                relay.Model(args | bad)
+        model = relay.Model(args)
+        row = dict(name=name, model=name, digest=relay.MODELS[name], details=dict(format=""), **relay.CLOUD)
+        for change, ok in (({}, True), (dict(remote_host="https://example.com"), False), (dict(remote_model="other"), False),
+                           (dict(remote_host=None, remote_model=None), False), (dict(digest="0" * 64), False)):
+            model.api = Mock(return_value=(json.dumps(dict(models=[row | change])), "application/json"))
+            if ok:
+                self.assertEqual(model.installed()["name"], name)
+            else:
+                with self.assertRaises(AssertionError):
+                    model.installed()
+
     def test_residency_and_config(self):
         for device, expected in (("cpu", 0), ("gpu", 125)):
-            args = dict(url="http://127.0.0.1:11434", name=relay.MODEL, device=device, digest=relay.PIN)
+            args = dict(url="http://127.0.0.1:11434", name=NAME, device=device, digest=PIN)
             for bad in (dict(url="http://localhost:11434"), dict(digest="f" * 64), dict(device="auto")):
                 with self.assertRaises(AssertionError):
                     relay.Model(args | bad)
             model = relay.Model(args)
-            row = dict(name=relay.MODEL, model=relay.MODEL, size=125, size_vram=expected, digest=relay.PIN)
+            row = dict(name=NAME, model=NAME, size=125, size_vram=expected, digest=PIN)
             def reply(*items):
                 model.api = Mock(return_value=(json.dumps(dict(models=items)), "application/json"))
             reply(row)

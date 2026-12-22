@@ -4,7 +4,16 @@
 
 Two colleagues can ask one Slack app for separate shift handoffs. An operator can suspend either seat during a job. The other seat keeps working. Restoring access starts a new authorization generation. Only a new request can use it.
 
-The demo uses **real local OpenClaw and Ollama**. By default it simulates Slack DMs and the Linux sandbox host. The model only classifies synthetic tickets. Code controls input release, checks the classification, formats the report and compares read-back bytes before replying to the bound DM. The live adapter is experimental. It ran in one Slack workspace with one OpenShell host. No production tickets, enterprise login, generic office tasks, arbitrary file uploads or third seat. Use one trusted operator and a dedicated machine. The two desks share operator infrastructure and inference. The offline directories provide no OS security boundary.
+The demo uses **real OpenClaw on this computer and NVIDIA Nemotron 3 Super through Ollama's cloud**. By default it simulates Slack DMs and the Linux sandbox host.
+
+The model writes the handoff: priority, what happened, the next step and a quoted phrase for each ticket. Code decides when tickets are released. It then checks the draft before anything is saved or sent:
+
+- Every assigned ticket appears once with its real status, and no ticket from the other desk.
+- The order follows that person's preference. High priority comes first inside each group.
+- The first High ticket is named in the headline. Quoted phrases must exist in the ticket. Numbers in the summary must too.
+- The notice is unchanged and the text has no markup.
+
+A draft that fails is returned once with the reasons. A second failure sends nothing. These checks can't judge whether advice is wise or every sentence is true. A person should still read it. JavaScript on the workstation and Python on the host each check the final text, and both run the [same good and bad samples](tests/reports.json). The delivered bytes must match what was read back from the sandbox. The live adapter is experimental. It ran in one Slack workspace with one OpenShell host. No production tickets, enterprise login, generic office tasks, arbitrary file uploads or third seat. Use one trusted operator and a dedicated machine. The two desks share operator infrastructure and inference. The offline directories provide no OS security boundary.
 
 ## 1. Run the offline demo
 
@@ -16,9 +25,17 @@ Use a private, writable local directory on a trusted Windows machine. Avoid sync
 npm ci --ignore-scripts --no-audit --no-fund
 ```
 
-Have the exact local GGUF model `qwen3.5:4b` available on a dedicated Ollama loopback endpoint. Compare the full digest with [config.example.json](config.example.json). A tag can move. Stop on mismatch. The kit neither downloads models nor starts, stops or reconfigures Ollama. Avoid other model clients during a run.
+Sign in to Ollama and register the cloud model once. It needs a free or paid Ollama account and uses its quota.
 
-The defaults are Python auto-discovery, HTTP on 127.0.0.1 port 11434 and full GPU residency. To use CPU only, a different port or an absolute Python executable, copy `config.example.json` to `config.json` once and edit `model.device` to `cpu`, `model.url` or `python` as appropriate. Use UTF-8 without a BOM. Keep the name and digest unchanged. An unloaded model is allowed at startup. For each inference, Ollama must report the exact model alone with all bytes in VRAM for `gpu` or zero VRAM for `cpu`. Partial offload, wrong digest and alternate models fail closed. No fallback.
+```powershell
+ollama pull nemotron-3-super:cloud
+```
+
+**Released ticket text and the draft leave your computer** for ollama.com. Use the supplied synthetic tickets only. The digest in [config.example.json](config.example.json) pins the local registration, not the build that runs in the cloud. That build can change without notice.
+
+To stay offline, copy `config.example.json` to `config.json` and set the model to `qwen3.5:4b`, digest `2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd`, device `gpu` or `cpu`. This path keeps the residency check: one exact model, all of it in VRAM for `gpu` and none for `cpu`. In one offline try, both 4B drafts were returned once, then passed. That is too little to call it reliable. If the second draft fails, nothing is sent. Any other model name or remote host is refused. There is no fallback.
+
+The other defaults are Python auto-discovery and HTTP on 127.0.0.1 port 11434. Set `model.url` or `python` in `config.json` to change them. Use UTF-8 without a BOM.
 
 ```powershell
 node kit/cli.mjs check

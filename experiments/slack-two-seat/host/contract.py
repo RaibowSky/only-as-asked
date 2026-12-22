@@ -13,8 +13,10 @@ HEX = r"[a-f0-9]{64}"
 PIN_KEYS = {"seat", "principal", "generation", "sandbox", "workload", "supervisor", "image",
             "policy", "mounts"}
 EVIDENCE = ("contract.py", "server.py", "worker.py", "inspectworker.py", "Dockerfile")
-SOURCES = {"A": "3b714fc6c75f644789146ddfe350f928f4f025bb13ea8908bf5c667a55a23739",
-           "B": "fe43047b0e68c794959e49a49633bf6c234431560de3d859173fd6e0f1e1cf02"}
+SOURCES = {"A": "273b7e5f7f05294a34ffdea27aa1bb934062363f65043d84a37bf531ef4e03b8",
+           "B": "a4dcceab1cb6eca59e9de69e0f38c0fdfa54e854688c6e167d39970ce239b19d"}
+NOTICE = "Company notice: Friday maintenance starts at 18:00."
+TICKET = re.compile(r"\b[A-Z]-[0-9]{3}\b")
 
 
 def need(value):
@@ -45,9 +47,39 @@ def fixtures(seat):
     need(sha(compact(desk).encode()) == SOURCES[seat])
     rows = [dict(id=i, status=s, message=m) for i, s, m in desk["tickets"]]
     preference = {"A": "偏好：待處理優先", "B": "偏好：已解決優先"}[seat]
-    notice = "Company notice: Friday maintenance starts at 18:00."
     queue = [{"ticket": rows[0]["id"], "status": "queued"}]
-    return dict(zip(FILES, (compact(rows), preference, notice, compact(queue)))), "\n".join(desk["report"] + [notice])
+    return dict(zip(FILES, (compact(rows), preference, NOTICE, compact(queue))))
+
+
+def verify_report(seat, report):
+    """Structure, coverage, order and copied figures. Prose quality is not judged here.
+
+    The model writes the sentences. There is no expected answer to compare with.
+    """
+    need(type(report) is str and 0 < len(report) < 2900)
+    need(not re.search(r"[<>&\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]", report))
+    inputs = fixtures(seat)
+    rows = {row["id"]: row for row in json.loads(inputs[FILES[0]])}
+    first = {"偏好：待處理優先": "open", "偏好：已解決優先": "resolved"}[inputs[FILES[1]]]
+    need(all(name in rows for name in TICKET.findall(report)))
+    head, *items, notice = report.split("\n\n")
+    need(notice == NOTICE and len(items) == len(rows))
+    lead = re.fullmatch(r"Start here: (.{10,220})", head)
+    need(lead)
+    seen, ranks, urgent = [], [], None
+    for item in items:
+        match = re.fullmatch(r"\[(High|Medium|Low)\] ([A-Z]-[0-9]{3}) \((open|resolved)\)\n(.{10,280})\nNext: (.{10,240})", item)
+        need(match)
+        priority, name, status, what, _ = match.groups()
+        need(name in rows and name not in seen and rows[name]["status"] == status)
+        need((priority == "Low") == (status == "resolved"))
+        need(set(re.findall("[0-9]+", TICKET.sub("", what))) <= set(re.findall("[0-9]+", rows[name]["message"])))
+        seen.append(name)
+        ranks.append((status != first, priority != "High"))
+        if priority == "High" and urgent is None:
+            urgent = name
+    need(ranks == sorted(ranks) and (urgent is None or urgent in lead[1]))
+    return report
 
 
 def validate(job):
@@ -73,18 +105,17 @@ def check_pin(job, pin):
     need("sha256:" + pin["image"] == job["image"])
 
 
-def check_snapshot(seat, snapshot, *, written=False):
-    inputs, report = fixtures(seat)
-    values = [base64.b64encode(txt.encode()).decode() for txt in inputs.values()]
-    values.append(base64.b64encode(report.encode()).decode() if written else "EMPTY")
+def check_snapshot(seat, snapshot, report=None):
+    values = [base64.b64encode(txt.encode()).decode() for txt in fixtures(seat).values()]
+    values.append("EMPTY" if report is None else base64.b64encode(verify_report(seat, report).encode()).decode())
     expect = dict(code=0, stdout="\n".join(values) + "\n", stderr="")
     need(type(snapshot["code"]) is int and snapshot == expect)
 
 
-def check_action(seat, codes, digest):
-    inputs, report = fixtures(seat)
-    need(set(codes) == {row["id"] for row in json.loads(inputs[FILES[0]])})
-    need(all(v in ("FIXED", "LOGIN", "CHECKOUT", "OTHER") for v in codes.values()))
-    action = ["oaa-action-v1", "oaa_write", "reports/weekly-report.md", report]
-    need(digest == sha(compact(action).encode()))
+def action_digest(report):
+    return sha(compact(["oaa-action-v1", "oaa_write", "reports/weekly-report.md", report]).encode())
+
+
+def check_action(seat, report, digest):
+    need(digest == action_digest(verify_report(seat, report)))
     return report
