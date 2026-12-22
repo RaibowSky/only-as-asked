@@ -40,7 +40,7 @@ A message goes through two separate steps:
 
 **Misunderstanding must not open anything.** Before a desk is lent, a person is suspended or restored, or the notice changes, the assistant says what it understood and waits for that person's own "yes" for up to two minutes. Any other message drops the question. Saying no to somebody needs no second question. A few exact sentences, such as `Allow Rainbow Sky` and `Suspend NING`, are read by code without a model and act at once.
 
-How often does it misunderstand? [tests/wording.mjs](tests/wording.mjs) has two lists written before they were run. The first got 62 of 68. After the instructions were improved, 42 new sentences got 41. The current version, which also knows who is waiting for an answer, got 105 of all 110. None of the misses opened anything: the assistant asked back, answered from the sender's own tickets or asked for a yes. The cloud model can change, so run it yourself: `node tests/wording.mjs`.
+How often does it misunderstand? [tests/wording.mjs](tests/wording.mjs) has two lists written before they were run. The first got 62 of 68. After the instructions were improved, 42 new sentences got 41. The current version, which also knows who is waiting for an answer, got 105 of all 110. None of the misses would have opened anything: the assistant asked back, answered from the sender's own tickets or asked for a yes. The cloud model can change, so run it yourself: `node tests/wording.mjs`.
 
 **A yes is one extra line in the policy.** `python3 host/contract.py policy A B` prints Rainbow Sky's policy while NING lends a desk: the same rules plus read access to `/office/ning`. The next sandbox is created without it.
 
