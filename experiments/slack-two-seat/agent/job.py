@@ -153,7 +153,8 @@ def launch(node, profile, port, parent):
     command = [node, str(ROOT / "node_modules/openclaw/openclaw.mjs"), "agent", "--local",
                "--agent", "main", "--session-key", job["key"], "--session-id", job["sid"],
                "--message-file", "-", "--json"]
-    process = sp.Popen(command, cwd=f, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE)
+    process = sp.Popen(command, cwd=f, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
+                       creationflags=getattr(sp, "CREATE_NO_WINDOW", 0))
     parent.watch(process)
     output = queue.Queue()
 

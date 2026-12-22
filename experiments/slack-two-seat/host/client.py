@@ -80,7 +80,9 @@ class Remote:
     def begin(self):
         need(self.state == "new")
         self.state = "starting"
-        self.process = sp.Popen(self.argv, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL)
+        # Without this flag Windows opens a visible console for ssh and its proxy.
+        self.process = sp.Popen(self.argv, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL,
+                                creationflags=getattr(sp, "CREATE_NO_WINDOW", 0))
         self.timer = threading.Timer(287, self.process.kill)
         self.timer.daemon = True
         self.timer.start()

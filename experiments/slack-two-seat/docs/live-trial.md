@@ -23,4 +23,6 @@ The live run exposed defects that the offline tests could not see. They are fixe
 - A custom SSH configuration file could not be selected. `host.sshConfig` was added.
 - The acknowledgement was Chinese only. An English request now gets an English one.
 
+A later take of the same three cases was filmed with this folder. Each job opened a visible console window on Windows. That is now hidden. The change was checked with a real SSH connection and the offline demo, not with another Slack run.
+
 Not tested: recovery after a crash during a live job, a dropped SSH connection, other hosts, more than two members, company sign-in.
