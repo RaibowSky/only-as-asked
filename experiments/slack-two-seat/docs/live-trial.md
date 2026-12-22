@@ -22,12 +22,20 @@ Same workstation, model and Linux host as before, with a third Slack account as 
 
 `Allow`, `Suspend` and the manager's questions are answered by this code from the sender's Slack account. They do not test the sandbox.
 
-**Installation by a coding agent.** Two fresh Claude Opus 5.6 agents got only `INSTALL.md`, on a Linux machine that already had Docker, OpenShell and Node.js. They did steps 1 and 2 and added a fourth person. They did not connect a model or Slack.
+**Installation by a coding agent.** Each fresh agent got only `INSTALL.md`. On a Linux machine that already had Docker, OpenShell and Node.js, three of them did steps 1 and 2 and added a fourth person:
 
-- The first found that a second copy on the same machine would have replaced the image of the first. It left that step out and reported it. The final checks passed, 12 of 12 and 16 of 16. The script now keeps an existing image.
-- After that fix, the second ran the script unmodified. 12 of 12 and 16 of 16, in about four minutes including reading.
+- Claude Opus 5.6 found that a second copy on the same machine would have replaced the image of the first. It left that step out and reported it. The final checks passed, 12 of 12 and 16 of 16. The script now keeps an existing image.
+- After that fix, a second Opus 5.6 ran the script unmodified. 12 of 12 and 16 of 16, in about four minutes including reading.
+- Claude Haiku 5.5, a smaller model, did the same in about three minutes.
 
-The demo with a model has only run on Windows. On Linux, only the host part and its tests have run.
+On a blank Ubuntu 24.04 cloud machine:
+
+- The first Haiku 5.5 installed Docker, OpenShell and Node.js itself and passed 12 of 12 in about ten minutes. It had to guess some install steps and repaired an OpenShell service that this kit does not need. The guide now covers both. The demo, the unit tests and the host tests also passed there.
+- A second Haiku 5.5 got the new guide and another blank machine. In seven and a half minutes it installed everything, added a fourth person, passed 16 of 16, installed Ollama and finished the demo with the real model. The Ollama sign-in was approved separately, in a browser with the account.
+
+None of them connected Slack.
+
+The demo with a real agent and model has run on Windows and on that Linux machine. The live Slack trial ran from Windows with a separate Linux host. Everything including Slack on one Linux machine has not been tried.
 
 ## Third trial: one shared office
 

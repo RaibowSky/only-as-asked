@@ -19,7 +19,17 @@ Written so that a coding agent can do it, or a person who can use a terminal. Ev
 | Node.js 24.16 or newer | `node --version` |
 | Python 3.11 or newer | `/usr/bin/python3 --version` |
 
-Install what is missing from its own documentation. For OpenShell use the [0.1.12 guide](https://docs.nvidia.com/openshell/v0.1.12/about/installation). Membership of the `docker` group is close to root access, so use a machine that has no other job.
+On a new Ubuntu machine, install what is missing in this order. All of it needs `sudo`:
+
+1. **Docker**, from [its apt repository](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository). Then `sudo usermod -aG docker "$USER"`, log out and log in again. Go on when `docker info` works without `sudo`. Membership of this group is close to root access, so use a machine that has no other job.
+2. **Node.js 24**, from [nodejs.org](https://nodejs.org/en/download). Ubuntu's own package is too old. The Linux archive works: compare it with `SHASUMS256.txt`, unpack it, and put `node`, `npm` and `npx` on the `PATH`.
+3. **OpenShell**, pinned to the version this kit was tested with. This is the installer from [its guide](https://docs.nvidia.com/openshell/v0.1.12/about/installation):
+
+   ```sh
+   curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh | OPENSHELL_VERSION=v0.1.12 sh
+   ```
+
+   It also starts a gateway service of its own on port 17670. Own Desk does not use that one. If the installer ends with an error about that service or Docker, but `openshell --version` prints `openshell 0.1.12`, go on.
 
 ## 2. Install and try to break in
 
@@ -39,16 +49,17 @@ If a line says `FAIL`, the sandboxes on this machine do not keep people apart. S
 
 ## 3. The model
 
-Install [Ollama](https://ollama.com/download/linux), then:
+Install [Ollama](https://ollama.com/download/linux). Its installer needs `sudo`. Then sign in and run the demo:
 
 ```sh
+curl -fsSL https://ollama.com/install.sh | sh
 ollama signin
 ollama pull nemotron-3-super:cloud
 node kit/cli.mjs check
 node kit/cli.mjs demo
 ```
 
-A person has to finish the sign-in in a browser. With this model, ticket text that a person may read is sent to ollama.com. The [README](README.md#the-model) explains the local alternative.
+`ollama signin` prints a link, and a person has to open it in a browser. A machine without a graphics card is fine for this model. The demo takes two to three minutes. With this model, ticket text that a person may read is sent to ollama.com. The [README](README.md#the-model) explains the local alternative.
 
 **Expect** only `OK` lines from `check`. The demo ends with a list of what happened. Slack and the sandbox are simulated in the demo, the agent and the model are real.
 
