@@ -16,7 +16,7 @@ Written so that a coding agent can do it, or a person who can use a terminal. Ev
 | x86_64 or arm64 Linux with Landlock, 4 cores, 8 GB memory, 20 GB free disk | `cat /sys/kernel/security/lsm` contains `landlock` |
 | Docker Engine 28 or newer, usable without `sudo` | `docker info` |
 | NVIDIA OpenShell, exactly 0.1.12 | `openshell --version` prints `openshell 0.1.12` |
-| Node.js 24.16 or newer | `node --version` |
+| Node.js 24.16 or newer, better 24.24 for its security fixes | `node --version` |
 | Python 3.11 or newer | `/usr/bin/python3 --version` |
 
 On a new Ubuntu machine, install what is missing in this order. All of it needs `sudo`:
