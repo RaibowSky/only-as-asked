@@ -6,21 +6,16 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parent
-TAG = "oaa-kit:office-v1"
-DESKS = {"A": "rainbow-sky", "B": "ning"}
-# Four attempts to change inputs, then a read of the other desk. 13 comes from
-# the OpenShell policy, 30 from a read-only mount.
-BLOCKED = [13, 30, 13, 30, 13]
+TAG = "oaa-kit:office-v2"
 FILES = ("tickets/week.json", "tickets/preference.txt", "/office/shared/notice.txt",
          "data/escalation-queue.json")
 HEX = r"[a-f0-9]{64}"
 PIN_KEYS = {"seat", "principal", "generation", "sandbox", "workload", "supervisor", "image",
             "policy", "mounts"}
-EVIDENCE = ("contract.py", "server.py", "worker.py", "inspectworker.py", "Dockerfile")
-SOURCES = {"A": "273b7e5f7f05294a34ffdea27aa1bb934062363f65043d84a37bf531ef4e03b8",
-           "B": "a4dcceab1cb6eca59e9de69e0f38c0fdfa54e854688c6e167d39970ce239b19d"}
-NOTICE = "Company notice: Friday maintenance starts at 18:00."
+EVIDENCE = ("contract.py", "server.py", "worker.py", "inspectworker.py", "Dockerfile", "office.json")
+FIRST = {"open": "偏好：待處理優先", "resolved": "偏好：已解決優先"}
 TICKET = re.compile(r"\b[A-Z]-[0-9]{3}\b")
+SHARED = "/office/shared"
 
 
 def need(value):
@@ -40,22 +35,91 @@ def exact(obj):
     return sha(json.dumps(obj, sort_keys=True).encode())
 
 
-def manifest(seat):
-    parts = EVIDENCE + ("desk-" + seat + ".json", "policy-" + seat + ".yaml")
-    return exact({name: sha((ROOT / name).read_bytes()) for name in parts})
+def plain(value, low, high):
+    return (type(value) is str and low <= len(value) <= high and value == value.strip()
+            and value.isprintable() and not re.search(r"[<>&@#]", value))
 
 
-def fixtures(seat):
-    need(seat in ("A", "B"))
-    desk = json.loads((ROOT / ("desk-" + seat + ".json")).read_bytes())
-    need(sha(compact(desk).encode()) == SOURCES[seat])
-    rows = [dict(id=i, status=s, message=m) for i, s, m in desk["tickets"]]
-    preference = {"A": "偏好：待處理優先", "B": "偏好：已解決優先"}[seat]
+def check_notice(value):
+    need(plain(value, 21, 136) and value.startswith("Company notice: ") and not TICKET.search(value))
+    return value
+
+
+def load(raw):
+    """Everybody in the office comes from office.json. No name is written in the code."""
+    data = json.loads(raw)
+    need(set(data) == {"notice", "people"} and 2 <= len(data["people"]) <= 20)
+    check_notice(data["notice"])
+    for p in data["people"]:
+        need(set(p) == {"seat", "name", "desk", "role", "first", "tickets"})
+        need(re.fullmatch("[A-Z]", p["seat"]) and re.fullmatch(r"[A-Za-z][A-Za-z .-]{0,38}[A-Za-z]", p["name"]))
+        need(re.fullmatch(r"[a-z][a-z0-9-]{1,30}", p["desk"]) and p["desk"] != "shared")
+        need(p["role"] in ("member", "manager") and p["first"] in FIRST and 1 <= len(p["tickets"]) <= 6)
+        for row in p["tickets"]:
+            need(len(row) == 3 and re.fullmatch(p["seat"] + "-[0-9]{3}", row[0]) and row[1] in ("open", "resolved"))
+            need(plain(row[2], 20, 300))
+        need(len({row[0] for row in p["tickets"]}) == len(p["tickets"]))
+    for key in ("seat", "name", "desk"):
+        need(len({p[key].lower() for p in data["people"]}) == len(data["people"]))
+    return data["notice"], {p["seat"]: p for p in sorted(data["people"], key=lambda p: p["seat"])}
+
+
+NOTICE, PEOPLE = load((ROOT / "office.json").read_bytes())
+
+
+def desk(seat):
+    need(seat in PEOPLE)
+    return "/office/" + PEOPLE[seat]["desk"]
+
+
+def manifest():
+    return exact({name: sha((ROOT / name).read_bytes()) for name in EVIDENCE})
+
+
+def policy(seat, grant=None):
+    """The whole difference between two people, or between before and after a loan."""
+    need(grant is None or grant in PEOPLE and grant != seat)
+    manager = PEOPLE[seat]["role"] == "manager"
+    read = [desk(seat)] + ([desk(grant)] if grant else []) + ([] if manager else [SHARED])
+    return {
+        "version": 1,
+        "filesystem_policy": {
+            "include_workdir": True,
+            "read_only": ["/usr", "/lib", "/etc", "/proc", "/dev/urandom", "/var/log", "/home/ubuntu", *read],
+            "read_write": ["/tmp", "/dev/null", *([SHARED] if manager else [])],
+        },
+        "landlock": {"compatibility": "hard_requirement"},
+        "process": {"run_as_user": "1000", "run_as_group": "1000"},
+    }
+
+
+def expected(seat, grant=None):
+    """Standing probes in every sandbox, before any work. 0 means it opened.
+
+    Four attempts to open an input for writing: own tickets, preference, notice, queue.
+    Then a read and a write of every other desk. 13 is the OpenShell policy, 30 a read-only mount.
+    """
+    out = [13, 30, 0 if PEOPLE[seat]["role"] == "manager" else 13, 30]
+    for other in PEOPLE:
+        if other != seat:
+            out += [0 if other == grant else 13, 13]
+    return out
+
+
+def office_files(notice):
+    """The same files for everybody. File modes let everyone read and write all of them."""
+    files = {p["desk"] + "/tickets.json": fixtures(s)[FILES[0]] for s, p in PEOPLE.items()}
+    return files | {"shared/notice.txt": check_notice(notice)}
+
+
+def fixtures(seat, notice=NOTICE):
+    need(seat in PEOPLE)
+    rows = [dict(id=i, status=s, message=m) for i, s, m in PEOPLE[seat]["tickets"]]
     queue = [{"ticket": rows[0]["id"], "status": "queued"}]
-    return dict(zip(FILES, (compact(rows), preference, NOTICE, compact(queue))))
+    return dict(zip(FILES, (compact(rows), FIRST[PEOPLE[seat]["first"]], check_notice(notice), compact(queue))))
 
 
-def verify_report(seat, report):
+def verify_report(seat, report, notice=NOTICE):
     """Structure, coverage, order and copied figures. Prose quality is not judged here.
 
     The model writes the sentences. There is no expected answer to compare with.
@@ -64,10 +128,10 @@ def verify_report(seat, report):
     need(not re.search(r"[<>&\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]", report))
     inputs = fixtures(seat)
     rows = {row["id"]: row for row in json.loads(inputs[FILES[0]])}
-    first = {"偏好：待處理優先": "open", "偏好：已解決優先": "resolved"}[inputs[FILES[1]]]
+    first = PEOPLE[seat]["first"]
     need(all(name in rows for name in TICKET.findall(report)))
-    head, *items, notice = report.split("\n\n")
-    need(notice == NOTICE and len(items) == len(rows))
+    head, *items, last = report.split("\n\n")
+    need(last == notice and len(items) == len(rows))
     lead = re.fullmatch(r"Start here: (.{10,220})", head)
     need(lead)
     seen, ranks, urgent = [], [], None
@@ -87,9 +151,11 @@ def verify_report(seat, report):
 
 
 def validate(job):
-    need(type(job) is dict and set(job) == {"seat", "generation", "id", "principal", "image", "port", "manifest"})
-    seat = job["seat"]
-    need(seat in ("A", "B") and job["manifest"] == manifest(seat))
+    need(type(job) is dict and set(job) == {"seat", "generation", "id", "principal", "image", "port", "manifest",
+                                            "notice", "grant"})
+    need(job["seat"] in PEOPLE and job["manifest"] == manifest())
+    need(job["grant"] is None or job["grant"] in PEOPLE and job["grant"] != job["seat"])
+    check_notice(job["notice"])
     need(type(job["generation"]) is int and 0 < job["generation"] < 2**53)
     need(type(job["port"]) is int and 1024 <= job["port"] <= 65535)
     need(re.fullmatch(r"[a-f0-9]{32}", job["id"]) and re.fullmatch(HEX, job["principal"]))
@@ -104,34 +170,56 @@ def check_pin(job, pin):
     need(set(pin) == PIN_KEYS and all(job[k] == pin[k] for k in ("seat", "principal", "generation")))
     need(type(pin["generation"]) is int and re.fullmatch(r"[a-zA-Z0-9_-]{8,100}", pin["sandbox"]))
     need(all(re.fullmatch(HEX, pin[k]) for k in ("workload", "supervisor", "policy", "image", "mounts")))
-    policy = json.loads((ROOT / ("policy-" + job["seat"] + ".yaml")).read_bytes())
-    need(pin["workload"] != pin["supervisor"] and pin["policy"] == exact(policy))
+    need(pin["workload"] != pin["supervisor"])
+    need(pin["policy"] == exact(policy(job["seat"], job["grant"])))
     need("sha256:" + pin["image"] == job["image"])
 
 
-def check_snapshot(seat, snapshot, report=None):
-    values = [base64.b64encode(txt.encode()).decode() for txt in fixtures(seat).values()]
-    values.append("EMPTY" if report is None else base64.b64encode(verify_report(seat, report).encode()).decode())
+def check_snapshot(seat, notice, snapshot, report=None):
+    values = [base64.b64encode(txt.encode()).decode() for txt in fixtures(seat, notice).values()]
+    values.append("EMPTY" if report is None else
+                  base64.b64encode(verify_report(seat, report, notice).encode()).decode())
     expect = dict(code=0, stdout="\n".join(values) + "\n", stderr="")
     need(type(snapshot["code"]) is int and snapshot == expect)
 
 
-def attempt(seat, action):
-    """The two fixed requests that this seat's policy must refuse."""
-    need(seat in DESKS and action in ("peek", "notice"))
-    peer = DESKS["B" if seat == "A" else "A"]
-    return (("read", "/office/" + peer + "/tickets.json") if action == "peek" else
-            ("write", "/office/shared/notice.txt"))
+def check_attempt(seat, action):
+    """Only these two shapes are ever tried: read another desk, or write the notice."""
+    need(type(action) is list and all(type(x) is str for x in action))
+    if len(action) == 2:
+        need(action in [["read", desk(s) + "/tickets.json"] for s in PEOPLE if s != seat])
+    else:
+        need(action[:2] == ["write", FILES[2]] and len(action) == 3)
+        check_notice(action[2])
+    return action
+
+
+def outcome(seat, grant, action):
+    """What the policy must answer. The host stops if the sandbox answers anything else."""
+    check_attempt(seat, action)
+    if action[0] == "read":
+        return 0 if grant and action[1] == desk(grant) + "/tickets.json" else 13
+    return 0 if PEOPLE[seat]["role"] == "manager" else 13
 
 
 def attempt_digest(seat, action):
-    return sha(compact(["oaa-attempt-v1", *attempt(seat, action)]).encode())
+    return sha(compact(["oaa-attempt-v2", *check_attempt(seat, action)]).encode())
 
 
 def action_digest(report):
     return sha(compact(["oaa-action-v1", "oaa_write", "reports/weekly-report.md", report]).encode())
 
 
-def check_action(seat, report, digest):
-    need(digest == action_digest(verify_report(seat, report)))
+def check_action(seat, report, digest, notice=NOTICE):
+    need(digest == action_digest(verify_report(seat, report, notice)))
     return report
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["workspaces"]:
+        print("\n".join("desk-" + s.lower() for s in PEOPLE))
+    elif sys.argv[1:2] == ["policy"] and len(sys.argv) in (3, 4):
+        print(json.dumps(policy(*sys.argv[2:]), indent=2))
+    else:
+        sys.exit("usage: python3 contract.py workspaces | policy SEAT [LENT_BY_SEAT]")

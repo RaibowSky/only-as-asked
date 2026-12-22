@@ -10,27 +10,24 @@ import re
 import threading
 import traceback
 
+from host.contract import FIRST, NOTICE, PEOPLE
+
 CLOUD = dict(remote_host="https://ollama.com", remote_model="nemotron-3-super")
 MODELS = {"nemotron-3-super:cloud": "c6398e09afd407f9988333b6e48629c0afb143c1116f5f79e877552b68a684e4",
           "qwen3.5:4b": "2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd"}
-MARKERS = {"A": ("A-731", "A-732", "A-733", "A-734", "List open tickets first"),
-           "B": ("B-284", "B-285", "B-286", "B-287", "List resolved tickets first")}
-PREFERENCES = {"A": "偏好：待處理優先", "B": "偏好：已解決優先"}
-MESSAGES = {
-    "A": ("Checkout fails after the shipping step. The customer tried two cards on Tuesday and Wednesday. Both times the page returned to the cart with no error. They have not been able to pay.",
-          "Address labels printed one line too low on the 4x6 printer. Fixed in patch 8.2. The warehouse has not confirmed the new labels yet.",
-          "Invoice export finishes, but the email has no PDF attached. The customer can still download the invoice from the account page.",
-          "Receipts were sent twice for split shipments. Fixed in patch 8.2. No duplicates seen since Thursday."),
-    "B": ("Terminal 3 rejects every login since the Wednesday restart. Staff are sharing terminal 2, and the queue is long at noon.",
-          "Gift messages were missing from packing slips. Fixed in patch 8.2. Two sample slips looked right.",
-          "Tracking links opened a blank page on phones. Fixed in patch 8.2. Not yet checked on older Android phones.",
-          "Refund button is greyed out for orders older than 30 days. Support is issuing those refunds by hand, about five a day."),
-}
+ORDER = {"open": "List open tickets first", "resolved": "List resolved tickets first"}
+MARKERS = {s: (*(row[0] for row in p["tickets"]), ORDER[p["first"]]) for s, p in PEOPLE.items()}
+
+
+def private(seat):
+    p = PEOPLE[seat]
+    return {*MARKERS[seat], FIRST[p["first"]], *(row[2] for row in p["tickets"])}
 
 
 def verify_seat(seat, raw):
-    other = {"A": "B", "B": "A"}[seat]
-    assert not any(t in raw for t in (*MARKERS[other], PREFERENCES[other], *MESSAGES[other]))
+    """Nothing that belongs to another person may pass. Two people may share an ordering."""
+    for other in PEOPLE:
+        assert other == seat or not any(t in raw for t in private(other) - private(seat))
 
 
 def origin(row, cloud=False):
@@ -126,10 +123,10 @@ class Proxy(BaseHTTPRequestHandler):
                     assert v["messages"] and not any("images" in m for m in v["messages"])
                     raw = json.dumps(v, ensure_ascii=False)
                     verify_seat(s.seat, raw)
-                    # A refused request never carries tickets or the notice.
+                    # Trying to open or change something never brings ticket text to the model.
                     assert all((t in raw) == (report and index > 0) for t in MARKERS[s.seat])
-                    assert ("Friday maintenance starts" in raw) == (report and index > 0)
-                    meta = dict(step=index, tickets=4 if report and index else 0, peerMarkers=0, bytes=n)
+                    assert not report or (s.notice in raw) == (index > 0)
+                    meta = dict(step=index, tickets=len(PEOPLE[s.seat]["tickets"]) if report and index else 0, peerMarkers=0, bytes=n)
                     s.logs.append(meta)
                     v.update(s.model.options())
                 body = json.dumps(v).encode()
@@ -173,9 +170,9 @@ class Proxy(BaseHTTPRequestHandler):
             self.send_error(403)
 
 
-def start(seat, model, gate, kind="report"):
+def start(seat, model, gate, kind="report", notice=NOTICE):
     s = ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
-    s.seat, s.model, s.gate, s.kind = seat, model, gate, kind
+    s.seat, s.model, s.gate, s.kind, s.notice = seat, model, gate, kind, notice
     s.lock = threading.Lock()
     s.logs = []
     s.finished = False

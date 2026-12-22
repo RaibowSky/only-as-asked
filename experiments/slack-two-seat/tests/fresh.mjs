@@ -40,10 +40,10 @@ for(const cmd of ['check','demo']){
 const jobs=join(dir,'.state','offline');
 const receipts=readdirSync(jobs).filter(x=>/^[a-f0-9]{32}$/.test(x))
  .map(x=>JSON.parse(readFileSync(join(jobs,x,'evidence.json'))));
-assert.deepEqual(receipts.map(r=>r.seat+' '+r.kind).sort(),['A notice','A peek','A report','B report','B report']);
+assert.deepEqual(receipts.map(r=>r.seat+' '+r.kind).sort(),['A peek','A peek','A peek','A report','B notice','B report','C notice']);
 assert(receipts.every(v=>v.status==='PASS'&&v.mode==='offline'&&v.boundary==='fake'));
 for(const v of receipts){
   if(v.kind==='report')assert((v.chats.length===3||v.chats.length===4)&&v.readback.unchanged===4);
-  else assert(v.chats.length===2&&v.chats.every(c=>c.tickets===0)&&v.denied[2]===13);
+  else assert(v.chats.length===2&&v.chats.every(c=>c.tickets===0)&&v.tried[2]===(v.seat==='C'||v.grant?0:13));
 }
 console.log(JSON.stringify({...result,verified:receipts.length,device:receipts[0].device,units:'ms'}));

@@ -12,7 +12,7 @@ export function checkJob(job,seat,principal){
     /^[a-f0-9]{64}$/.test(principal) && typeof job.eventId==='string' && /^Ev[A-Z0-9]{8,18}$/.test(job.eventId) &&
     typeof job.nonce==='string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(job.nonce));
   const parsed=parseRequest(job.text);
-  check(parsed&&!['peek','notice'].includes(parsed.kind));return parsed;
+  check(parsed&&['report','preference','open'].includes(parsed.kind));return parsed;
 }
 // The supervisor, not a Slack event, owns both private transport capabilities.
 // No transport or signing key is discovered from disk. A channel must independently

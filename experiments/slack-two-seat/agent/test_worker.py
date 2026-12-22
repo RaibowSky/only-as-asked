@@ -15,7 +15,7 @@ import job
 import fake
 from seat_gate import Denied
 import relay
-from host.contract import fixtures, verify_report
+from host.contract import NOTICE, PEOPLE, fixtures, office_files, verify_report
 from layout import present, problems, render
 
 SAMPLES = json.loads((HERE.parent / "tests/reports.json").read_bytes())
@@ -35,9 +35,10 @@ class OfflineBoundary(TestCase):
         self.node = shutil.which("node")
         self.assertIsNotNone(self.node)
 
-    def plan(self, seat, action, **extra):
+    def plan(self, seat, operation, **extra):
+        extra.setdefault("notice", NOTICE)
         msg = dict(seat=seat, principal=seat.lower() * 64, eventId="Ev" + "F" * 18, **extra)
-        raw = subprocess.check_output([self.node, str(HERE / "plan.mjs"), action],
+        raw = subprocess.check_output([self.node, str(HERE / "plan.mjs"), operation],
                                       input=json.dumps(msg).encode(), timeout=12,
                                       stderr=subprocess.DEVNULL)
         return json.loads(raw)
@@ -98,13 +99,37 @@ class OfflineBoundary(TestCase):
             remote.authorize(False)
 
     def test_peer_ticket_messages_and_preferences_are_blocked_even_without_ids(self):
-        for seat, peer in (("A", "B"), ("B", "A")):
-            inputs, report = fixtures(peer), SAMPLES[peer]
-            messages = [row["message"] for row in json.loads(inputs["tickets/week.json"])]
-            for marker in [report, inputs["tickets/preference.txt"], *messages, *relay.MARKERS[peer]]:
-                with self.assertRaises(AssertionError):
-                    relay.verify_seat(seat, "synthetic " + marker)
+        for peer in PEOPLE:
+            messages = [row["message"] for row in json.loads(fixtures(peer)["tickets/week.json"])]
+            for marker in [*messages, *relay.MARKERS[peer]]:
                 relay.verify_seat(peer, marker)
+                for seat in set(PEOPLE) - {peer}:
+                    if marker in relay.private(seat):
+                        continue  # Two people may prefer the same order.
+                    with self.assertRaises(AssertionError):
+                        relay.verify_seat(seat, "synthetic " + marker)
+
+    def test_borrowed_desk_and_new_notice(self):
+        peek, new = ["read", "/office/ning/tickets.json"], "Company notice: Maintenance moved to Monday."
+        for seat, grant, action, errno, kind in (("A", None, peek, 13, "peek"), ("A", "B", peek, 0, "peek"), ("B", None, ["write", "/office/shared/notice.txt", new], 13, "notice"),
+                                                 ("C", None, ["write", "/office/shared/notice.txt", new], 0, "notice")):
+            inputs = self.plan(seat, "init")
+            remote = fake.Remote({}, seat, 4, "e" * 32, seat.lower() * 64, inputs, NOTICE, grant)
+            remote.begin()
+            remote.authorize(False)
+            done = remote.attempt(action)
+            self.assertEqual(done["errno"], errno)
+            notice = new if kind == "notice" and not errno else NOTICE
+            self.assertTrue(self.plan(seat, "lookup", snapshot=done["snapshot"]) if notice == NOTICE else True)
+            body = self.plan(seat, "tried", kind=kind, action=action, errno=errno, content=done["content"], notice=notice)
+            self.assertEqual(body.startswith("Access denied."), errno == 13)
+            self.assertEqual("B-284" in body, grant == "B")
+            if grant:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    self.plan(seat, "tried", kind=kind, action=action, errno=0, content=office_files(NOTICE)["morgan/tickets.json"])
+            remote.close()
+            shutil.rmtree("desk")
+            Path("fake.sqlite").unlink()
 
     def draft(self, seat="A"):
         rows = json.loads(fixtures(seat)["tickets/week.json"])

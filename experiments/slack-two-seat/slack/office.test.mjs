@@ -1,3 +1,4 @@
+import {person} from './people.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -25,7 +26,7 @@ function office(){
   const overrides={A:{},B:{}},results={},proofs={},trace={},afterWork={};
   const port=seat=>{
     const principal=principalOf(config,seat),subjectHash=hash(seat);
-    const data=JSON.parse(readFileSync(new URL('tickets-'+seat+'.json',import.meta.url)));
+    const data=person(seat);
     const report=JSON.parse(readFileSync(new URL('../tests/reports.json',import.meta.url)))[seat];
     const open=data.tickets.filter(row=>row[1]==='open').map(row=>row[0]+' — '+row[2]).join('\n');
     return {seat,principal,

@@ -11,7 +11,7 @@ BAD = re.compile(r"[<>&\x00-\x1f\x7f-\x9f\u2028\u2029]")
 
 def present(values):
     rows = json.loads(values[0])
-    assert len(rows) == 4 and all(set(r) == {"id", "status", "message"} for r in rows)
+    assert rows and all(set(r) == {"id", "status", "message"} for r in rows)
     return json.dumps(dict(preference=ORDER[values[1]][1], notice=values[2], tickets=rows), ensure_ascii=False)
 
 

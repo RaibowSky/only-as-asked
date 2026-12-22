@@ -1,3 +1,4 @@
+import { person } from "./people.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync,
@@ -31,8 +32,7 @@ test("personal | independent mutable preferences survive restart with exact priv
     const week = readFileSync(d.file("tickets/week.json"), "utf8");
     assert.doesNotMatch(week, forbidden);
     assert.doesNotMatch(week, /Investigate|Check access|Reproduce|Verify fix|Company notice/);
-    const input = JSON.parse(readFileSync(new URL("./tickets-" + plan.seat + ".json", import.meta.url)));
-    assert.deepEqual(Object.keys(input), ["tickets"]);
+    const input = person(plan.seat);
     assert.deepEqual(JSON.parse(week).map(({ id, status, message }) => [id, status, message]), input.tickets);
     for (const [key, value] of Object.entries(plan.inputs)) {
       if (key !== NOTICE_PATH) assert.equal(readFileSync(d.file(key), "utf8"), value);

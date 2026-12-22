@@ -5,7 +5,8 @@ import { closeSync, constants, fsyncSync, lstatSync, mkdirSync, openSync, readdi
   renameSync, rmdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { policyDirectory } from "../src/restrictions.ts";
-import { createDesk, PREFERENCES, TASK, readPrivate, saveNew } from "./workflow/index.mjs";
+import { FIRST, PEOPLE } from "./people.mjs";
+import { createDesk, TASK, readPrivate, saveNew } from "./workflow/index.mjs";
 
 function check(ok) {
   if (!ok) throw Error("Personal desk refused");
@@ -90,7 +91,7 @@ function stage(workspace, memory, plan) {
 }
 
 export function provisionDesk({ seat, principal, root }) {
-  check((seat === "A" || seat === "B") && typeof principal === "string" &&
+  check(PEOPLE.some(p => p.seat === seat) && typeof principal === "string" &&
     /^[a-f0-9]{64}$/.test(principal) && typeof root === "string" && resolve(root) === root);
   privateDirectory(root);
   const memory = join(root, "memory");
@@ -116,7 +117,7 @@ export function provisionDesk({ seat, principal, root }) {
       try { ({ eventId, text } = JSON.parse(raw)); }
       catch { throw Error("Personal desk refused"); }
       check(typeof eventId === "string" && /^Ev[A-Z0-9]{8,18}$/.test(eventId) &&
-        Object.values(PREFERENCES).includes(text) &&
+        Object.values(FIRST).includes(text) &&
         raw === JSON.stringify({ version: 2, seat, principal, eventId, text }) &&
         readOwned(join(events, eventId)) === digest([seat, principal, eventId, text]));
     }
@@ -142,11 +143,11 @@ export function provisionDesk({ seat, principal, root }) {
   validate();
   const desk = createDesk({ seat, principal, directory: memory, persistent: true });
 
-  function run({ seat: actor, principal: subject, eventId, text }, save) {
+  function run({ seat: actor, principal: subject, eventId, text, notice }, save) {
     check(actor === seat && subject === principal && typeof eventId === "string" &&
       /^Ev[A-Z0-9]{8,18}$/.test(eventId) &&
-      (save ? Object.values(PREFERENCES).includes(text) : text === TASK));
-    const job = { seat, principal, eventId, text };
+      (save ? Object.values(FIRST).includes(text) : text === TASK));
+    const job = { seat, principal, eventId, text, ...(notice === undefined ? {} : { notice }) };
     validate();
     make(lock);
     flush(root);

@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {setImmediate as turn} from 'node:timers/promises';
 import {receiver,RECEIVED} from './receiver.mjs';
 import {config,clock,envelope,identity,receipt} from './fixtures.mjs';
+import {TASK} from './workflow/index.mjs';
 
 function setup(t,hooks={}){
  const base=mkdtempSync(join(tmpdir(),'kit-intake-'));
@@ -97,4 +98,28 @@ test('Kit | close cancels pending delivery and rejects new intake',async t=>{
  assert.equal((await pending).state,'EXECUTION_UNKNOWN');
  assert.throws(()=>accept('A',1));
  assert.deepEqual(posts,[[config.members.B.dm,RECEIVED]]);
+});
+test('Kit | a decision never waits behind a report, and one message goes to the other person',async t=>{
+ const gate=Promise.withResolvers(),base=mkdtempSync(join(tmpdir(),'kit-control-')),posts=[],open={A:1,B:1};
+ let tell=[{seat:'A',text:'NING said yes.'}];
+ const lane=seat=>({seat,capture:()=>open[seat],current:g=>open[seat]===g,async run({eventId,principal,nonce,text}){
+   if(text===TASK)await gate.promise;
+   return {seat,principal,nonce,eventId,body:'ok '+seat,...(text===TASK?{}:{tell})}}});
+ const r=receiver({bindings:config,lanes:{A:lane('A'),B:lane('B')},store:join(base,'state.db'),clock,identity,
+   async send(m){posts.push([m.channel,m.text]);return receipt(m)}});
+ t.after(async()=>{gate.resolve();await r.close();rmSync(base,{recursive:true})});
+ const {A,B}=config.members,say=(n,text)=>r.accept(envelope('B',n,text)).result;
+ const slow=say(1,TASK);
+ assert.equal((await say(2,'Allow Rainbow Sky')).state,'DELIVERED');
+ assert.deepEqual(posts,[[B.dm,RECEIVED],[B.dm,'ok B'],[A.dm,'NING said yes.']]);
+ // Nobody can be told anything by an unsafe, repeated or self-addressed message.
+ for(const [n,bad] of [[3,[{seat:'B',text:'x'}]],[4,[{seat:'A',text:'<!here>'}]],[5,[{seat:'A',text:'x'},{seat:'A',text:'y'}]],[6,[{seat:'Z',text:'x'}]]]){
+   tell=bad;assert.equal((await say(n,'Allow Rainbow Sky')).state,'EXECUTION_UNKNOWN');
+ }
+ assert.equal(posts.length,3);
+ // A suspended person receives nothing. The sender still gets the answer.
+ tell=[{seat:'A',text:'NING said yes.'}];open.A=null;
+ const out=await say(7,'Allow Rainbow Sky');
+ assert(out.state==='DELIVERED'&&out.told===false&&posts.length===4);
+ gate.resolve();assert.equal((await slow).state,'DELIVERED');
 });

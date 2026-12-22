@@ -35,7 +35,7 @@ class Pin:
     mounts: str
 
     def encode(self):
-        need(type(self.seat) is str and self.seat in ('A','B'))
+        need(type(self.seat) is str and re.fullmatch('[A-Z]', self.seat))
         need(type(self.generation) is int and 0 < self.generation < 2**63)
         need(type(self.sandbox) is str and re.fullmatch('[a-zA-Z0-9_-]{8,100}', self.sandbox))
         need(all(hex64(x) for x in (self.principal,self.workload,self.supervisor,self.policy,self.image,self.mounts)))

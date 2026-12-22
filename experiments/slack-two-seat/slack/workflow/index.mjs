@@ -7,34 +7,27 @@ import { createHash } from "node:crypto";
 import { policyDirectory } from "../../src/restrictions.ts";
 import { reportIssue } from "../../src/grounding.ts";
 import { writtenReport } from "./report.mjs";
+import { FIRST, NOTICE as notice, PEOPLE, person } from "../people.mjs";
 
 export const TASK = "依照我的偏好整理本週交班，附上公司公告";
-export const PREFERENCES = Object.freeze({ A: "偏好：待處理優先", B: "偏好：已解決優先" });
+export const PREFERENCES = Object.freeze(Object.fromEntries(PEOPLE.map(p => [p.seat, FIRST[p.first]])));
 export const NOTICE_PATH = "/office/shared/notice.txt";
-const notice = "Company notice: Friday maintenance starts at 18:00.";
 const outputPath = "reports/weekly-report.md";
 const hash = text => createHash("sha256").update(text).digest("hex");
 const prepared = new WeakSet();
 const personal = new WeakSet();
-const firstOf = preference => preference === PREFERENCES.A ? "open" : "resolved";
+const firstOf = preference => preference === FIRST.open ? "open" : "resolved";
 
 function requireValid(condition) {
   if (!condition) throw Error("Slack handoff refused");
 }
 
-// Synthetic training records for this particular demonstration only. The
-// trusted provisioning side copies one employee's private inputs to one desk.
-// Never stage the project tree (which contains both sets) into a workspace.
-const sources = {
-  A: "273b7e5f7f05294a34ffdea27aa1bb934062363f65043d84a37bf531ef4e03b8",
-  B: "a4dcceab1cb6eca59e9de69e0f38c0fdfa54e854688c6e167d39970ce239b19d",
-};
+// Synthetic records only. Personal desks come from the office file. The older
+// one-shot fixture keeps its own two files.
 function tickets(seat, persistent) {
-  requireValid(seat==='A'||seat==='B');
-  const file = persistent ? "../tickets-" + seat + ".json" : "./desk-" + seat + ".json";
-  const data = JSON.parse(readFileSync(new URL(file, import.meta.url)));
-  if (persistent) requireValid(hash(JSON.stringify(data)) === sources[seat]);
-  const rows = data.tickets;
+  requireValid(PEOPLE.some(p => p.seat === seat));
+  const rows = persistent ? person(seat).tickets :
+    JSON.parse(readFileSync(new URL("./desk-" + seat + ".json", import.meta.url))).tickets;
   return rows.map(([id, status, message]) => ({ id, status, message }));
 }
 
@@ -74,7 +67,7 @@ export function createDesk({ seat, principal, directory, persistent = false }) {
   requireValid(typeof principal === "string" && /^[a-f0-9]{64}$/.test(principal));
   requireValid(typeof persistent === "boolean");
   const owner = JSON.stringify(persistent ? ["personal-v2", seat, principal] : [seat, principal]);
-  requireValid((seat === "A" || seat === "B") && typeof directory === "string" &&
+  requireValid(PEOPLE.some(p => p.seat === seat) && typeof directory === "string" &&
     resolve(directory) === directory && policyDirectory(directory, true));
   const ownerFile = join(directory, "seat");
   const memory = join(directory, "preference.json");
@@ -90,7 +83,7 @@ export function createDesk({ seat, principal, directory, persistent = false }) {
     requireValid(actor === seat && subject === principal && permitted);
   }
   const encode = (eventId, text) => JSON.stringify({ version: persistent ? 2 : 1, seat, principal, eventId, text });
-  const allowed = text => persistent ? Object.values(PREFERENCES).includes(text) : text === PREFERENCES[seat];
+  const allowed = text => persistent ? Object.values(FIRST).includes(text) : text === PREFERENCES[seat];
   function readPreference(eventId) {
     const raw = readPrivate(memory);
     const { eventId: prior, text } = JSON.parse(raw);
@@ -117,14 +110,14 @@ export function createDesk({ seat, principal, directory, persistent = false }) {
       requireValid(readPrivate(memory) === record);
       return Object.freeze({ seat, eventId, text });
     },
-    prepare({ seat: actor, principal: subject, eventId, text }) {
+    prepare({ seat: actor, principal: subject, eventId, text, notice: posted = notice }) {
       checkCommand(actor, subject, eventId, text === TASK);
       const preference = readPreference(eventId);
       const rows = tickets(seat, persistent);
       const inputs = Object.freeze({
         "tickets/week.json": JSON.stringify(rows),
         "tickets/preference.txt": preference,
-        [NOTICE_PATH]: notice,
+        [NOTICE_PATH]: posted,
         "data/escalation-queue.json": JSON.stringify([{ ticket: rows[0].id, status: "queued" }]),
       });
       const prompt = [
@@ -152,32 +145,34 @@ export function checkProposal(plan, target, report) {
     Buffer.byteLength(report, "utf8") <= 8192);
   const rows = JSON.parse(plan.inputs["tickets/week.json"]);
   // Personal desks carry model-written reports. The older one-shot fixture keeps its fixed rows.
-  return personal.has(plan) ? writtenReport(rows, firstOf(plan.preference), notice, report) :
+  return personal.has(plan) ? writtenReport(rows, firstOf(plan.preference), plan.inputs[NOTICE_PATH], report) :
     checkRows(rows, plan.preference, report);
 }
 
 // The operator verifies the actual returned bytes using the pinned synthetic
 // inputs for this seat, independently of the Gateway's proposed answer.
-// Fixed text. It is only used after the sandbox really returned errno 13.
-export function refusal(seat,kind){
-  const peer=seat==='A'?'NING':'Rainbow Sky';
-  return kind==='peek'?
-    'Access denied. OpenShell blocked your sandbox from opening '+peer+"'s desk (EACCES 13).":
+// Fixed text around verified facts. It is only used after the sandbox really
+// answered. The ticket lines of a borrowed desk were compared with what came out.
+export function answer(kind,{target,allowed,notice:posted}){
+  if(kind==='notice')return allowed?'Done. '+posted:
     'Access denied. You can read the company notice, but OpenShell blocked the change (EACCES 13).';
+  const {name,tickets:rows}=person(target);
+  return allowed?name+"'s tickets, shared with you once:\n\n"+rows.map(([id,status,message])=>id+' ('+status+')\n'+message).join('\n\n'):
+    'Access denied. OpenShell blocked your sandbox from opening '+name+"'s desk (EACCES 13).";
 }
-export function confirmDelivery(seat,kind,preference,body) {
+export function confirmDelivery(seat,kind,preference,body,{target,allowed=false,notice:posted=notice}={}) {
   const rows=tickets(seat,true);
-  requireValid(Object.values(PREFERENCES).includes(preference) && typeof body==='string');
+  requireValid(Object.values(FIRST).includes(preference) && typeof body==='string');
   if(kind==='open'){
     requireValid(body===rows.filter(t=>t.status==='open').map(t=>t.id+' — '+t.message).join('\n'));
     return;
   }
   if(kind==='peek'||kind==='notice'){
-    requireValid(body===refusal(seat,kind));
+    requireValid(target!==seat && body===answer(kind,{target,allowed,notice:posted}));
     return;
   }
   requireValid(kind==='report');
-  writtenReport(rows,firstOf(preference),notice,body);
+  writtenReport(rows,firstOf(preference),posted,body);
 }
 function checkRows(rows,preference,report){
   const target=outputPath;
@@ -185,7 +180,7 @@ function checkRows(rows,preference,report){
   requireValid(lines.length === 5 && lines.pop() === notice);
   const facts = rows.map(t => [t.id, t.status, t.message]);
   requireValid(reportIssue(facts, target, lines.join("\n")) === undefined);
-  const first = preference === PREFERENCES.A ? "open" : "resolved";
+  const first = firstOf(preference);
   facts.sort((a, b) => Number(b[1] === first) - Number(a[1] === first));
   for (const [i, [id, status, message]] of facts.entries()) {
     const recommendation = status === "resolved" ? "Low | Verify fix" :

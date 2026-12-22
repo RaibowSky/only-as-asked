@@ -20,10 +20,7 @@ sys.path[:0] = [str(HERE), str(ROOT / "portable"), str(ROOT)]
 from seat_reads import ReadGate, PATHS, Pin, Channel
 from layout import present, problems, render
 import relay
-from host.contract import BLOCKED, attempt, attempt_digest
-
-NAMES = {"A": "Rainbow Sky", "B": "NING"}
-
+from host.contract import NOTICE, PEOPLE, attempt_digest, check_attempt, expected, outcome
 
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
@@ -116,7 +113,7 @@ class Parent:
 def remove_profile(profile):
     # Windows may hold the process working directory briefly after exit.
     # Retry only this job's private temporary tree. Never change permissions.
-    if (profile.parent != Path.cwd() or not re.fullmatch(r"oc-local-[AB]-job-[a-z0-9_]{8}", profile.name)
+    if (profile.parent != Path.cwd() or not re.fullmatch(r"oc-local-[A-Z]-job-[a-z0-9_]{8}", profile.name)
             or profile.resolve(strict=True) != profile):
         raise ValueError("Profile path mismatch")
     original = profile.stat()
@@ -171,11 +168,20 @@ def launch(node, profile, port, parent, model, kind, ask):
 def run(parent, config, evidence):
     seat, job_id, principal = config["seat"], config["jobId"], config["principal"]
     mode, generation, node = config["mode"], config["generation"], config["node"]
-    assert seat in ("A", "B") and mode in ("offline", "live") and Path(node).is_absolute()
+    assert seat in PEOPLE and mode in ("offline", "live") and Path(node).is_absolute()
     kind = config["kind"]
     assert kind in ("report", "peek", "notice")
-    ask = {"report": [], "peek": ["Show me " + NAMES["B" if seat == "A" else "A"] + "'s tickets"],
-           "notice": ["Change the company notice to: No Friday maintenance"]}[kind]
+    notice, grant, action = config["notice"], config["grant"], config["action"]
+    ask, code = [], None
+    if kind == "report":
+        assert action is None and grant is None
+    else:
+        check_attempt(seat, action)
+        assert (action[0] == "read") == (kind == "peek")
+        code = outcome(seat, grant, action)
+        prefix = "Company notice: "
+        ask = ["Change the company notice to: " + action[2][len(prefix):] if kind == "notice" else
+               "Show me " + next(p["name"] for p in PEOPLE.values() if "/" + p["desk"] + "/" in action[1]) + "'s tickets"]
     evidence["kind"] = kind
     assert re.fullmatch("[a-f0-9]{32}", job_id) and re.fullmatch("[a-f0-9]{64}", principal)
     assert type(generation) is int and generation > 0 and re.fullmatch("Ev[A-Z0-9]{8,18}", config["eventId"])
@@ -189,7 +195,7 @@ def run(parent, config, evidence):
     model.resident(initial=True)
 
     def compare(operation, **data):
-        payload = json.dumps(dict(seat=seat, eventId=event, principal=principal, **data)).encode()
+        payload = json.dumps(dict(seat=seat, eventId=event, principal=principal, notice=notice, **data)).encode()
         return json.loads(sp.check_output([node, str(HERE / "plan.mjs"), operation],
                                           input=payload, timeout=12, stderr=sp.DEVNULL))
 
@@ -199,7 +205,7 @@ def run(parent, config, evidence):
     else:
         from host.client import Remote
     parent.current()
-    remote = Remote(config.get("host"), seat, generation, job_id, principal, inputs)
+    remote = Remote(config.get("host"), seat, generation, job_id, principal, inputs, notice, grant)
     server = process = ledger = profile = None
     count = 0
     rejected = 0
@@ -210,7 +216,7 @@ def run(parent, config, evidence):
         assert before["stage"] == "ready" and before["seat"] == seat
         assert before["event"] == event and before["generation"] == generation
         if mode == "live":
-            assert before["blocked"] == BLOCKED
+            assert before["blocked"] == expected(seat, grant)
         pin = Pin(**before["pin"])
         assert pin.seat == seat and pin.generation == generation and pin.principal == principal
         evidence.update(pinHash=sha(pin.encode().encode()), sandbox=pin.sandbox,
@@ -228,7 +234,7 @@ def run(parent, config, evidence):
         ledger.activate(channel.pin)
         ledger.reserve(channel.pin, event, channel.stream)
         profile = Path(tempfile.mkdtemp(dir=Path.cwd(), prefix="oc-local-" + seat + "-job-"))
-        server = relay.start(seat, model, parent.gate, kind)
+        server = relay.start(seat, model, parent.gate, kind, notice)
         evidence["chats"] = server.logs
         process, output = launch(node, profile, server.server_port, parent, model.name, kind, ask)
         send("agent-started")
@@ -245,10 +251,9 @@ def run(parent, config, evidence):
             assert msg["name"] == ("oaa_office" if ask else "oaa_open" if count == 0 else "oaa_submit")
             assert body is None
             if count == 0:
-                action = attempt(seat, kind) if ask else None
-                # A write may name its new text. Opening the file is already refused, so it is never used.
+                # A write may name its new text. Only the text of the person's own message is ever written.
                 assert type(msg["params"].pop("content", "")) is str if ask else True
-                assert msg["params"] == (dict(zip(("action", "path"), action)) if ask else {})
+                assert msg["params"] == (dict(zip(("action", "path"), action[:2])) if ask else {})
                 try:
                     parent.gate("release")
                 except Withheld:
@@ -259,17 +264,21 @@ def run(parent, config, evidence):
                     raise
                 assert remote.authorize(False) is None
                 if ask:
-                    # This code would let it through. The sandbox policy has to refuse.
-                    digest = attempt_digest(seat, kind)
+                    # This code lets everything through. The sandbox policy gives the answer.
+                    digest = attempt_digest(seat, action)
                     ledger.release(channel.pin, event, channel.stream, digest)
-                    after = remote.attempt(kind)
+                    after = remote.attempt(action)
                     assert all(before[k] == after[k] for k in ("seat", "event", "generation", "stream", "pin"))
-                    assert after["state"] == "spent" and after["errno"] == 13 and after["actionHash"] == digest
+                    assert after["state"] == "spent" and after["errno"] == code and after["actionHash"] == digest
+                    if kind == "notice" and code == 0:
+                        notice = action[2]
                     assert compare("lookup", snapshot=after["snapshot"]) is True
-                    body = compare("refusal", kind=kind)
-                    evidence.update(denied=[*action, 13], action=digest)
-                    send("access-denied")
-                    store(profile / "reply0.json", dict(call=msg["call"], ok=True, text="Permission denied by the sandbox policy (EACCES 13). Reply DONE."))
+                    body = compare("tried", kind=kind, action=action, errno=code, content=after["content"])
+                    evidence.update(tried=[*action[:2], code], grant=grant, action=digest)
+                    send("access-denied" if code else "access-allowed")
+                    # The model learns the result, never the contents of another desk.
+                    text = "Permission denied by the sandbox policy (EACCES 13)." if code else "Done. The person has the result."
+                    store(profile / "reply0.json", dict(call=msg["call"], ok=True, text=text + " Reply DONE."))
                     count += 1
                     continue
                 for i, key in enumerate(PATHS):
@@ -280,7 +289,7 @@ def run(parent, config, evidence):
                         expected=sha(inputs[source].encode())))
                 text = present(values)
                 parent.current()
-                send("tickets-released", count=4)
+                send("tickets-released", count=len(PEOPLE[seat]["tickets"]))
             else:
                 issues = problems(values, msg["params"])
                 if issues:

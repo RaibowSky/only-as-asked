@@ -22,7 +22,7 @@ export function offlineLanes(base,records,failures={}){
        records.push({operation:'preference',seat,event:job.eventId});
        return {seat,eventId:job.eventId,principal,nonce:job.nonce,body:'偏好已儲存。'};
      }
-     const args=['--permission',...['src','slack/canonical.mjs','slack/workflow/index.mjs','slack/workflow/report.mjs','slack/workflow/offline-fixture.mjs','slack/workflow/desk-'+seat+'.json','slack/fixture-worker.mjs','slack/control/policy-'+seat+'.yaml','package.json'].map(x=>'--allow-fs-read='+join(root,x)),
+     const args=['--permission',...['src','slack/canonical.mjs','slack/people.mjs','host/office.json','slack/workflow/index.mjs','slack/workflow/report.mjs','slack/workflow/offline-fixture.mjs','slack/workflow/desk-'+seat+'.json','slack/fixture-worker.mjs','slack/control/policy-'+seat+'.yaml','package.json'].map(x=>'--allow-fs-read='+join(root,x)),
         '--allow-fs-read='+dir,'slack/fixture-worker.mjs'];
      const child=spawn(process.execPath,args,{cwd:root,windowsHide:true,timeout:15000,env:{SystemRoot:process.env.SystemRoot||'',HOME:dir,USERPROFILE:dir},stdio:['pipe','pipe','pipe']});
      const raw=await new Promise((resolve,reject)=>{

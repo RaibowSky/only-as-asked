@@ -1,7 +1,7 @@
 {
   "name": "only-as-asked-slack",
   "version": "0.1.0",
-  "description": "Two-seat Slack handoff experiment with local OpenClaw and a separate OpenShell host",
+  "description": "Shared-office Slack experiment with local OpenClaw and a separate OpenShell host",
   "type": "module",
   "private": true,
   "license": "MIT",

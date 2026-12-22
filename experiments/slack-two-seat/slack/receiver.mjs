@@ -2,7 +2,7 @@
 // The socket owner must attest metadata, never trust it in an event or model output.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
-import {parseRequest,canRun} from './request.mjs';
+import {parseRequest,canRun,CONTROL} from './request.mjs';
 export function check(ok){ if(!ok) throw Error('Slack admission blocked'); }
 export const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const id=(v,p)=> typeof v==='string' && v.startsWith(p) && /^[A-Z][A-Z0-9]{8,18}$/.test(v);
@@ -17,13 +17,15 @@ const slackUserId=v=>(id(v,'U')||id(v,'W')) && v!=='USLACKBOT';
 const stampValid=v=>typeof v==='string' && /^\d{10}\.\d{6}$/.test(v);
 export function routes(raw) {
  const c=structuredClone(raw);
- check(exact(c,'app bot members workspace') && id(c.workspace,'T') && id(c.app,'A') && slackUserId(c.bot) && exact(c.members,'A B'));
- const {A,B}=c.members;
+ check(exact(c,'app bot members workspace') && id(c.workspace,'T') && id(c.app,'A') && slackUserId(c.bot));
+ const seats=Object.keys(c.members),all=Object.values(c.members);
+ check(seats.length>=2 && seats.length<=20 && seats.every(s=>/^[A-Z]$/.test(s)));
  // IDs are opaque. A prefix is only a syntax filter, never evidence of DM type.
- for (const m of [A,B]) check(exact(m,'dm user') && slackUserId(m.user) && (id(m.dm,'D')||id(m.dm,'C')) && m.user!==c.bot);
- check(A.user!==B.user && A.dm!==B.dm);
+ for (const m of all) check(exact(m,'dm user') && slackUserId(m.user) && (id(m.dm,'D')||id(m.dm,'C')) && m.user!==c.bot);
+ for(const k of ['user','dm'])check(new Set(all.map(m=>m[k])).size===all.length);
  return c;
 }
+const UNSAFE=/[<>&\u0000-\u0009\u000b-\u001f]/u;
 function admit(c,env,now){
  const p=env.payload,m=p?.event;
  check(env.type==='events_api' && typeof env.envelope_id==='string' && /^[A-Za-z0-9-]{8,80}$/.test(env.envelope_id) &&
@@ -43,7 +45,7 @@ function admit(c,env,now){
     Math.abs(Number(m.event_ts)-p.event_time)<6 && Number(m.event_ts)>=Number(m.ts) &&
     !['subtype','is_bot','bot_id','bot_profile','app_id','edited','hidden','thread_ts','files','attachments',
       'previous_message','message','metadata','parent_user_id','deleted_ts','assistant_app_thread'].some(k=>Object.hasOwn(m,k)));
- const seat=['A','B'].find(k=>c.members[k].user===m.user && c.members[k].dm===m.channel);
+ const seat=Object.keys(c.members).find(k=>c.members[k].user===m.user && c.members[k].dm===m.channel);
  check(seat && parseRequest(m.text));
  return Object.freeze({seat,eventId:p.event_id,text:m.text,principal:hash([c.workspace,c.app,c.bot,m.user,m.channel]),stamp:m.ts});
 }
@@ -89,15 +91,15 @@ export const receivedFor=text=>{
  return report?(english?RECEIVED_EN:RECEIVED):(english?TRYING_EN:TRYING);
 };
 export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
- const c=routes(bindings);
- check(typeof store==='string' && store && store!==':memory:' && lanes.A!==lanes.B &&
-   ['A','B'].every(s=>lanes[s]?.seat===s && typeof lanes[s].run==='function'));
- const workers={A:lanes.A.run.bind(lanes.A), B:lanes.B.run.bind(lanes.B)};
+ const c=routes(bindings),seats=Object.keys(c.members);
+ check(typeof store==='string' && store && store!==':memory:' && new Set(seats.map(s=>lanes[s])).size===seats.length &&
+   seats.every(s=>lanes[s]?.seat===s && typeof lanes[s].run==='function'));
+ const workers=Object.fromEntries(seats.map(s=>[s,lanes[s].run.bind(lanes[s])]));
  // Kit lanes capture a lease synchronously at admission. The paired hooks are
- // mandatory for both seats in Kit mode. Old offline fixtures have neither.
- const guarded=['A','B'].some(s=>'capture' in lanes[s] || 'current' in lanes[s]);
+ // mandatory for every seat in Kit mode. Old offline fixtures have neither.
+ const guarded=seats.some(s=>'capture' in lanes[s] || 'current' in lanes[s]);
  const guards={};
- if(guarded)for(const s of ['A','B']){
+ if(guarded)for(const s of seats){
    check(typeof lanes[s].capture==='function'&&typeof lanes[s].current==='function');
    guards[s]={capture:lanes[s].capture.bind(lanes[s]),current:lanes[s].current.bind(lanes[s])};
  }
@@ -106,7 +108,9 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
  db.exec("PRAGMA synchronous=FULL; PRAGMA busy_timeout=1500; CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, message TEXT UNIQUE NOT NULL, seat TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL)");
  const reserve=db.prepare("INSERT INTO events VALUES(?,?,?,?,'RESERVED') ON CONFLICT DO NOTHING");
  const update=db.prepare("UPDATE events SET state=? WHERE id=? AND state=?");
- const tails={A:Promise.resolve(),B:Promise.resolve()};
+ // Work is one at a time per person. Decisions such as allow or suspend have their
+ // own queue, so they never wait behind a report that is still being written.
+ const tails=Object.fromEntries(seats.flatMap(s=>[[s,Promise.resolve()],[s+' control',Promise.resolve()]]));
  const inspect=async j=>member(c,j,await identity(j.seat));
  function accept(input){
    check(!closing);
@@ -114,7 +118,8 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
    const elapsed=()=>Math.max(clock()-received,Date.now()-wall,Math.floor(performance.now()-tick));
    const frame=structuredClone(input);
    const job=admit(c,frame,Math.floor(clock()/1000));
-   const {seat,eventId,principal,stamp}=job;
+   const {seat,eventId,principal,stamp}=job,control=CONTROL.includes(parseRequest(job.text).kind);
+   const queue=guarded&&control?seat+' control':seat;
    const id=hash(eventId), msg=hash([principal,stamp]),digest=hash(job);
    const ack=Object.freeze({envelope_id:frame.envelope_id});
    if(!reserve.run(id,msg,seat,digest).changes){
@@ -137,19 +142,20 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
      if(guarded)check(!closing&&guards[seat].current(generation)===true);
    }
    const channel=c.members[seat].dm;
-   const post=async text=>{
+   const post=async(text,to=channel)=>{
+     const channel=to;
      const receipt=await send(Object.freeze({channel,text,mrkdwn:false,unfurl_links:false,unfurl_media:false,parse:'none'}));
      check(receipt?.ok===true && receipt.channel===channel && stampValid(receipt.ts));
    };
-   const result=tails[seat].then(async()=>{
+   const result=tails[queue].then(async()=>{
      const start=clock();
-     let state='RESERVED';
+     let state='RESERVED',told;
      function transition(to){check(update.run(to,id,state).changes===1);state=to}
      try{
        authorized(120000);
        await inspect(job);
        authorized(120000);
-       if(guarded){
+       if(guarded&&!control){
          transition('ACK_SENDING');
          authorized(120000);
          await post(receivedFor(job.text));
@@ -162,9 +168,12 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
        const request=Object.freeze({...job,nonce});
        const reply=structuredClone(await (guarded?
          workers[seat](request,Object.freeze({generation,deadline:wall+300000})):workers[seat](request)));
-       check(exact(reply,'body eventId nonce principal seat') && reply.eventId===eventId && reply.nonce===nonce &&
+       const tell=reply?.tell??[];
+       check(exact(reply,'body eventId nonce principal seat'+(guarded&&Object.hasOwn(reply,'tell')?' tell':'')) && reply.eventId===eventId && reply.nonce===nonce &&
          reply.principal===principal && reply.seat===seat && typeof reply.body==='string' && reply.body.length>0 &&
-         reply.body.length<3000 && !/[<>&\u0000-\u0009\u000b-\u001f]/u.test(reply.body));
+         reply.body.length<3000 && !UNSAFE.test(reply.body));
+       check(Array.isArray(tell) && tell.length<=1 && tell.every(t=>exact(t,'seat text') && seats.includes(t.seat) && t.seat!==seat &&
+         typeof t.text==='string' && t.text.length>0 && t.text.length<400 && !UNSAFE.test(t.text)));
        const body=reply.body;
        check(parseRequest(job.text).kind!=='preference' || body==='偏好已儲存。');
        authorized(300000);
@@ -175,10 +184,20 @@ export function receiver({bindings,store,identity,lanes,send,clock=Date.now}){
        authorized(300000);
        await post(body);
        transition('DELIVERED');
+       // One short fixed message to the other person of a request, for example
+       // "may they look once?". It never carries file contents.
+       for(const {seat:other,text} of tell){
+         try{
+           const g=guards[other].capture();
+           await inspect({seat:other});
+           check(g && !closing && guards[other].current(g)===true);
+           await post(text,c.members[other].dm);
+         }catch{told=false}
+       }
      }catch{ transition(state==='RESERVED'?'REJECTED':state==='SENDING'?'DELIVERY_UNKNOWN':state==='ACK_SENDING'?'ACK_UNKNOWN':'EXECUTION_UNKNOWN'); }
-     return {seat,state,queueMs:start-received,elapsedMs:clock()-received};
+     return {seat,state,...(told===false?{told}:{}),queueMs:start-received,elapsedMs:clock()-received};
    });
-   tails[seat]=result.catch(()=>{});
+   tails[queue]=result.catch(()=>{});
    return {ack,result};
  }
  return {accept,close:()=>closing??=Promise.all(Object.values(tails)).then(()=>db.close())};

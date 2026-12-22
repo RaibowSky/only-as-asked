@@ -4,6 +4,7 @@ Output is private. The trusted collector must compare attestations on both sides
 """
 import base64
 import os
+import re
 import stat
 import sys
 
@@ -36,13 +37,13 @@ def read(parts, limit):
 
 
 def main():
-    if (sys.platform != "linux" or sys.argv[1:2] not in (["A"], ["B"]) or
+    if (sys.platform != "linux" or not sys.argv[1:] or not re.fullmatch("[a-z][a-z0-9-]{1,30}", sys.argv[1]) or
             sys.argv[2:] not in ([], ["--lookup"]) or
             os.geteuid() != 1000 or os.getegid() != 1000):
         return 1
     work = ("sandbox", "work")
     files = [
-        (("office", {"A": "rainbow-sky", "B": "ning"}[sys.argv[1]], "tickets.json"), 65536),
+        (("office", sys.argv[1], "tickets.json"), 65536),
         (work + ("tickets", "preference.txt"), 256),
         (("office", "shared", "notice.txt"), 512),
         (work + ("data", "escalation-queue.json"), 65536),

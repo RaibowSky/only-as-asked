@@ -6,17 +6,15 @@ import {join} from 'node:path';
 import {lstatSync,readdirSync,readFileSync} from 'node:fs';
 import {offline,example} from '../kit/offline.mjs';
 import {config} from '../slack/fixtures.mjs';
-import {PREFERENCES} from '../slack/workflow/index.mjs';
+import {FIRST,PEOPLE} from '../slack/people.mjs';
 
 const namespace='test-'+randomBytes(6).toString('hex');
-const seats=['A','B'],counts={},events=[];
-const data=Object.fromEntries(seats.map(s=>[s,JSON.parse(readFileSync(
-  new URL('../slack/tickets-'+s+'.json',import.meta.url)))]));
+const seats=PEOPLE.map(p=>p.seat),counts={},events=[];
+const data=Object.fromEntries(PEOPLE.map(p=>[p.seat,p]));
 function inspect(s,text){
-  const peer=s==='A'?'B':'A';
-  for(const marker of [PREFERENCES[peer],...data[peer].tickets.flatMap(([id,,message])=>[id,message])]){
-    assert(!text.includes(marker),'Peer data found');
-  }
+  for(const peer of PEOPLE)if(peer.seat!==s)
+    for(const marker of [...(peer.first===data[s].first?[]:[FIRST[peer.first]]),...peer.tickets.flatMap(([id,,message])=>[id,message])])
+      assert(!text.includes(marker),'Peer data found');
 }
 function scan(dir,s,stats,inProfile=false){
   for(const file of readdirSync(dir)){
@@ -38,7 +36,7 @@ function scan(dir,s,stats,inProfile=false){
 }
 const desk=offline({namespace,observe:m=>{
   inspect(m.seat,JSON.stringify(m));
-  if(m.stage==='report')assert(data[m.seat].tickets.every(([id])=>m.body.includes(id)));
+  if(m.stage==='dm')assert(data[m.seat].tickets.every(([id])=>m.body.includes(id)));
   events.push([m.seat,m.stage]);
 },pause:({seat,gate,jobId})=>{
   if(gate==='result'){
@@ -57,10 +55,10 @@ try{
   assert.equal(events.length,0);
   const frame=example('A'),first=desk.accept(frame).result;
   const duplicate=desk.accept(frame).result;
-  const second=desk.accept(example('B')).result;
+  const second=desk.accept(example('B')).result,third=desk.accept(example('C')).result;
   assert.equal((await duplicate).state,'DUPLICATE');
-  assert.deepEqual((await Promise.all([first,second])).map(x=>x.state),['DELIVERED','DELIVERED']);
-  for(const s of seats)for(const key of ['started','ack','report'])
+  assert.deepEqual((await Promise.all([first,second,third])).map(x=>x.state),['DELIVERED','DELIVERED','DELIVERED']);
+  for(const s of seats)for(const key of ['started','ack','dm'])
     assert.equal(events.filter(([seat,stage])=>seat===s&&stage===key).length,1);
   console.log(JSON.stringify({tests:[3,11],namespace,invalid:2,duplicate:1,extraJobs:0,extraReplies:0,counts,peerMatches:0}));
 }finally{await desk.shutdown()}

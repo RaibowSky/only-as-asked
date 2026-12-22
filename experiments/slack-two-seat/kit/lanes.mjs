@@ -9,15 +9,16 @@ import {join,resolve} from 'node:path';
 import {root,childEnv,settings,packages,python} from './config.mjs';
 import {check,hash,routes} from '../slack/receiver.mjs';
 import {principalOf} from '../slack/employee.mjs';
-import {parseRequest,canRun} from '../slack/request.mjs';
+import {parseRequest,canRun,attemptOf,CONTROL,MANAGER} from '../slack/request.mjs';
 import {confirmDelivery,PREFERENCES} from '../slack/workflow/index.mjs';
-import {config as synthetic} from '../slack/fixtures.mjs';
+import {office as synthetic} from '../slack/fixtures.mjs';
+import {PEOPLE,NOTICE,person,manages,permits} from '../slack/people.mjs';
+import {records} from './records.mjs';
 
 const live=new WeakMap();
 export function assertKitLiveLanes(lanes,bindings){
   return live.get(lanes)===hash(routes(bindings));
 }
-const seats=['A','B'];
 function directory(path){
   mkdirSync(path,{recursive:true,mode:0o700});
   check(lstatSync(path).isDirectory()&&realpathSync.native(path)===resolve(path));
@@ -34,6 +35,9 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
   const cfg=settings(mode==='live');
   packages();
   const exe=python(cfg),b=routes(bindings);
+  // A desk without a Slack account exists but cannot be used. An account without a desk is an error.
+  const seats=Object.keys(b.members).sort();
+  check(seats.every(s=>PEOPLE.some(p=>p.seat===s)));
   check(mode==='live'?namespace==='live'&&pause===null:
     mode==='offline'&&hash(b)===hash(synthetic)&&/^(offline|test-[a-f0-9]{12})$/.test(namespace));
   const folder=join(root,'.state',namespace);
@@ -47,18 +51,17 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
     db.exec('PRAGMA synchronous=FULL;CREATE TABLE IF NOT EXISTS roster(seat TEXT PRIMARY KEY, principal TEXT UNIQUE, generation INTEGER NOT NULL, enabled INTEGER NOT NULL);'+
       'CREATE TABLE IF NOT EXISTS restored(seat TEXT PRIMARY KEY,afterMs INTEGER NOT NULL);'+
       'CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,seat TEXT NOT NULL,generation INTEGER NOT NULL,event TEXT UNIQUE NOT NULL,sandbox TEXT UNIQUE,status TEXT NOT NULL);');
-    if(!db.prepare('SELECT COUNT(*) AS n FROM roster').get().n){
-      check(!db.prepare('SELECT 1 FROM jobs').get());
-      db.exec('BEGIN IMMEDIATE');
-      for(const s of seats)db.prepare('INSERT INTO roster VALUES(?,?,1,1)').run(s,principalOf(b,s));
-      db.exec('COMMIT');
-    }
+    // Somebody new gets a first row. An existing row never changes to another account.
+    db.exec('BEGIN IMMEDIATE');
+    for(const s of seats)db.prepare('INSERT INTO roster VALUES(?,?,1,1) ON CONFLICT(seat) DO NOTHING').run(s,principalOf(b,s));
+    db.exec('COMMIT');
     for(const s of seats){
       const r=db.prepare('SELECT * FROM roster WHERE seat=?').get(s);
       check(r.principal===principalOf(b,s)&&[0,1].includes(r.enabled)&&Number.isSafeInteger(r.generation)&&r.generation>0);
     }
     db.exec("UPDATE jobs SET status='INTERRUPTED' WHERE status='STARTED'");
   }catch(e){db?.close();lock.close();throw e}
+  const book=records(db,NOTICE);
   let closing=false,finished=false;
   const running=new Map();
   const read=s=>db.prepare('SELECT generation,enabled FROM roster WHERE seat=?').get(s);
@@ -70,7 +73,7 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
   function status(){
     return Object.fromEntries(seats.map(s=>[s,{...read(s),busy:running.has(s)}]));
   }
-  function change(action,seat){
+  function change(action,seat,by=null){
     check(!closing&&seats.includes(seat)&&['suspend','restore'].includes(action));
     const enable=Number(action==='restore');
     let result;
@@ -82,17 +85,52 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
       db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e}
     if(result.changes){
+      if(!enable)book.dropLoans(seat);
+      book.log(by,action,seat);
       observe({stage:action,seat,generation:read(seat).generation});
       if(!enable)running.get(seat)?.wake();
     }
     return status();
   }
+  // Decisions of people. Fixed code and records only, no model.
+  function control(job,request,{generation,deadline}){
+    const {seat,principal,eventId,nonce}=job,{kind,target}=request,me=person(seat).name,them=target&&person(target).name;
+    check(current(seat,generation)&&principal===principalOf(b,seat)&&Date.now()<deadline);
+    const reply=(body,tell)=>({seat,eventId,principal,nonce,body,...(tell&&seats.includes(target)?{tell:[{seat:target,text:tell}]}:{})});
+    if(MANAGER.includes(kind)&&!manages(seat)){
+      book.log(seat,kind+'-refused',target);
+      return reply('Only a manager can do that.');
+    }
+    if(kind==='allow'){
+      if(read(target)?.enabled!==1||!book.allow(seat,target))return reply(them+' has no open request to look at your tickets.');
+      return reply('OK. '+them+' can open your tickets once in the next 10 minutes. To take it back, send: Refuse '+them,
+        me+' said yes. You can open their tickets once in the next 10 minutes.');
+    }
+    if(kind==='refuse'){
+      if(!book.refuse(seat,target))return reply(them+' has no open request to look at your tickets.');
+      running.get(target)?.recheck();
+      return reply('OK. '+them+' cannot open your tickets.',me+' said no. Their tickets stay closed to you.');
+    }
+    if(kind==='who')return reply(book.who(s=>read(s)));
+    if(kind==='today')return reply(book.today());
+    const was=read(target);
+    if(!was)return reply(them+' has no Slack account here yet.');
+    if(was.enabled===Number(kind==='restore'))return reply(them+(was.enabled?' is not suspended.':' is already suspended.'));
+    change(kind,target,seat);
+    return reply(kind==='suspend'?them+' is suspended. Running work was stopped and nothing more is sent to them.':
+      them+' can use the assistant again.');
+  }
   async function work(job,{generation,deadline}){
-    const {seat,principal,eventId,nonce}=job,request=parseRequest(job.text),{kind}=request;
+    const {seat,principal,eventId,nonce}=job,request=parseRequest(job.text),{kind,target}=request;
     check(canRun(request,seat));
+    if(CONTROL.includes(kind))return control(job,request,{generation,deadline});
     check(!running.has(seat)&&current(seat,generation)&&principal===principalOf(b,seat)&&Date.now()<deadline);
     const jobId=randomBytes(16).toString('hex'),dir=join(folder,jobId);
     db.prepare("INSERT INTO jobs VALUES (?,?,?,?,NULL,'STARTED')").run(jobId,seat,generation,hash(eventId));
+    // A yes is spent here, before the sandbox exists. A failed job does not give it back.
+    const grant=kind==='peek'&&book.spend(seat,target,jobId)?target:null,notice=book.notice(),action=attemptOf(request);
+    const allowed=kind!=='report'&&permits(seat,kind,{target,grant});
+    const valid=()=>current(seat,generation)&&(!grant||book.spending(jobId));
     mkdirSync(dir,{mode:0o700});
     const note=(stage,detail={})=>observe({stage,seat,generation,jobId,...detail});
     const child=spawn(exe,['-I','-S','-B',join(root,'agent','job.py')],{
@@ -110,7 +148,7 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
     let wake;
     const revoked=new Promise(resolve=>{wake=resolve});
     const stop=()=>{wake();child.stdin.end()};
-    running.set(seat,{stop,wake,ended});
+    running.set(seat,{stop,wake,ended,recheck:()=>{if(!valid())wake()}});
     const timer=setTimeout(stop,Math.max(1,deadline-Date.now()-3000));
     // Leave the EOF watchdog time to reap this worker's own OpenClaw child.
     const kill=setTimeout(()=>{if(child.exitCode===null)child.kill()},Math.max(1,deadline-Date.now())+6000);
@@ -118,7 +156,7 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
     let done,opened=false,closed=false,verified=false,sequence=0,denied=false;
     try{
       note('started',{kind});
-      child.stdin.write(JSON.stringify({seat,principal,eventId,jobId,mode,generation,node:process.execPath,dir,kind,
+      child.stdin.write(JSON.stringify({seat,principal,eventId,jobId,mode,generation,node:process.execPath,dir,kind,notice,grant,action,
         model:cfg.model,host:mode==='live'?cfg.host:{}})+'\n');
       const lines=createInterface({input:child.stdout,crlfDelay:Infinity});
       for await(const line of lines){
@@ -133,7 +171,7 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
           note('gate',{gate:m.gate});
           let permit=true;
           if(pause)permit=await Promise.race([pause({seat,jobId,gate:m.gate}),revoked])===true;
-          permit=permit&&!denied&&current(seat,generation)&&Date.now()<deadline-3000;
+          permit=permit&&!denied&&valid()&&Date.now()<deadline-3000;
           denied||=!permit;
           if(!child.stdin.writableEnded)child.stdin.write(JSON.stringify({seq:sequence,allow:permit})+'\n');
           note(permit?'allowed':'withheld',{gate:m.gate});
@@ -147,27 +185,40 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null})
         }else if(m.stage==='done'){
           done=m;
           note('worker-end',{pass:m.status==='PASS'});
-        }else if(['agent-started','tickets-released','report-returned','report-verified','access-denied','read-withheld','suspended'].includes(m.stage)){
-          if(m.stage===(kind==='report'?'report-verified':'access-denied'))verified=true;
+        }else if(['agent-started','tickets-released','report-returned','report-verified','access-denied','access-allowed','read-withheld','suspended'].includes(m.stage)){
+          if(m.stage===(kind==='report'?'report-verified':allowed?'access-allowed':'access-denied'))verified=true;
           note(m.stage);
         }
       }
       const code=await ended;
       check(code===0&&done?.status==='PASS'&&opened&&closed&&verified&&!denied&&sequence===gates.length&&
-        current(seat,generation)&&Date.now()<deadline);
-      confirmDelivery(seat,kind,PREFERENCES[seat],done.body);
+        valid()&&Date.now()<deadline);
+      const posted=kind==='notice'&&allowed?request.notice:notice;
+      confirmDelivery(seat,kind,PREFERENCES[seat],done.body,{target,allowed,notice:posted});
       db.prepare("UPDATE jobs SET status='VERIFIED' WHERE id=?").run(jobId);
-      return {seat,eventId,principal,nonce,body:done.body};
+      if(posted!==notice)book.post(posted);
+      book.log(seat,kind==='report'?'report':kind+(allowed?'-allowed':'-denied'),target);
+      const reply={seat,eventId,principal,nonce,body:done.body};
+      if(kind!=='peek'||allowed||!seats.includes(target)||read(target).enabled!==1)return reply;
+      // The sandbox said no. Only the owner of the desk can change that, once.
+      const {name}=person(target),me=person(seat).name,asked=book.ask(seat,target);
+      if(asked==='NEW')return {...reply,body:reply.body+'\nI asked '+name+' if you may look once.',
+        tell:[{seat:target,text:me+' wants to look at your tickets once. OpenShell blocked it. Reply "Allow '+me+'" or "Refuse '+me+'". Nothing opens without your yes.'}]};
+      return asked==='WAITING'?{...reply,body:reply.body+'\n'+name+' has not answered your request yet.'}:reply;
     }catch(e){
       db.prepare("UPDATE jobs SET status='STOPPED' WHERE id=?").run(jobId);
+      book.log(seat,'stopped',target);
       note('stopped');
       throw e;
     }finally{
       stop();await ended;clearTimeout(timer);clearTimeout(kill);running.delete(seat);
+      if(grant)book.finish(jobId);
     }
   }
   const lanes=Object.freeze(Object.fromEntries(seats.map(seat=>[seat,Object.freeze({
     seat,capture(job){
+      // Without a job this only asks whether the person may receive a message now.
+      if(!job)return read(seat).enabled===1?read(seat).generation:null;
       check(job.seat===seat&&job.principal===principalOf(b,seat));
       // A delayed DM from a previous live grant cannot join the new generation.
       const restored=db.prepare('SELECT afterMs FROM restored WHERE seat=?').get(seat);

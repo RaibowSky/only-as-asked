@@ -60,7 +60,7 @@ async function perform(test,round,order,blocked,gate){
         else assert(v.readback.unchanged===4&&v.pinHash===v.postPinHash);
       }else{
         assert(v.status==='PASS'&&v.chats.length===3+Number('returned' in v)&&v.pinHash===v.postPinHash&&v.readback.unchanged===4&&v.readback.otherRejected);
-        assert(rows.some(m=>m.stage==='report'&&m.seat===seat&&m.sha256===v.readback.hash));
+        assert(rows.some(m=>m.stage==='dm'&&m.seat===seat&&m.sha256===v.readback.hash));
       }
       return v;
     });
@@ -68,7 +68,7 @@ async function perform(test,round,order,blocked,gate){
     for(const seat of new Set(order)){
       const n=order.filter(s=>s===seat).length;
       assert.equal(rows.filter(m=>m.stage==='ack'&&m.seat===seat).length,n);
-      assert.equal(rows.filter(m=>m.stage==='report'&&m.seat===seat).length,seat===blocked?0:n);
+      assert.equal(rows.filter(m=>m.stage==='dm'&&m.seat===seat).length,seat===blocked?0:n);
       const group=jobs.filter(j=>j.seat===seat);
       for(let i=1;i<group.length;i++)assert(group[i-1].closedNs<=group[i].readyNs);
     }

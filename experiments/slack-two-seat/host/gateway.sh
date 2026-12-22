@@ -29,7 +29,7 @@ start)
  for i in {1..30};do [[ -n $(ss -ltnH "sport = :$port") ]] && break;sleep 1;done
  pgrep -f -- "^openshell-gateway --name oaa-kit .*--port $port " >"$HOME/gateway.pid"; mine
  openshell gateway list --output json | grep -q '"openshell"' || openshell gateway add "https://127.0.0.1:$port" --local --name openshell
- for w in desk-a desk-b;do openshell --gateway openshell workspace list --output json | grep -q "\"$w\"" || openshell --gateway openshell workspace create --name $w;done
+ for w in $(python3 -I -B contract.py workspaces);do openshell --gateway openshell workspace list --output json | grep -q "\"$w\"" || openshell --gateway openshell workspace create --name $w;done
  openshell --gateway openshell workspace list; echo "ready on $port";;
 stop) mine; kill "$(cat "$HOME/gateway.pid")"; for i in {1..20};do mine || break;sleep .5;done; ! mine; rm "$HOME/gateway.pid"; echo stopped;;
 status) if mine;then echo running;else echo stopped;fi;;

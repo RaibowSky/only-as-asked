@@ -1,17 +1,19 @@
 """Operator client. One restricted SSH stdio exchange per fresh job."""
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess as sp
+import sys
 import threading
-from .contract import (BLOCKED, HEX, attempt_digest, check_action, check_pin, check_snapshot, compact, event,
-                       fixtures, manifest, need, validate)
+from .contract import (HEX, NOTICE, attempt_digest, check_action, check_pin, check_snapshot, compact, event, expected,
+                       fixtures, manifest, need, office_files, outcome, validate)
 
 
 def validate_config(config):
     need(type(config) is dict and set(config) == {"ssh", "sshConfig", "destination", "root", "image", "port"})
     ssh = config["ssh"]
-    need(isinstance(ssh, str) and (ssh == "ssh" or (
+    need(isinstance(ssh, str) and (ssh == "ssh" or ssh == "local" and sys.platform == "linux" or (
         Path(ssh).is_absolute() and Path(ssh).name.lower() in ("ssh", "ssh.exe"))))
     # Optional operator-owned OpenSSH file. The fixed options below still win.
     extra = config["sshConfig"]
@@ -25,26 +27,31 @@ def validate_config(config):
     return True
 
 
-def command(config):
+def command(config, check=False):
     validate_config(config)
+    start = ("cd " + config["root"] + " && exec /usr/bin/timeout --kill-after=5s 290s "
+             "/usr/bin/python3 -I -S -B -u server.py" + (" --check" if check else ""))
+    if config["ssh"] == "local":
+        # Everything on one Linux machine, under the account that owns the host folder.
+        return ["/bin/bash", "-c", start]
     extra = ["-F", config["sshConfig"]] if config["sshConfig"] else []
     return [config["ssh"], *extra, "-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
             "-oClearAllForwardings=yes", "-oForwardAgent=no", "-oForwardX11=no",
             "-oControlMaster=no", "-oControlPath=none", "-oConnectTimeout=10",
-            "-oServerAliveInterval=10", "-oServerAliveCountMax=2", config["destination"],
-            "cd " + config["root"] + " && exec /usr/bin/timeout --kill-after=5s 290s "
-            "/usr/bin/python3 -I -S -B -u server.py"]
+            "-oServerAliveInterval=10", "-oServerAliveCountMax=2", config["destination"], start]
 
 
 class Remote:
-    def __init__(self, config, seat, generation, job_id, principal, inputs):
+    def __init__(self, config, seat, generation, job_id, principal, inputs, notice=NOTICE, grant=None, check=False):
         validate_config(config)
-        need(inputs == fixtures(seat))
+        need(inputs == fixtures(seat, notice))
         self.job = dict(seat=seat, generation=generation, id=job_id, principal=principal,
-                        port=config["port"], image=config["image"], manifest=manifest(seat))
+                        port=config["port"], image=config["image"], manifest=manifest(),
+                        notice=notice, grant=grant)
+        self.notice = notice
         validate(self.job)
         self.process = None
-        self.argv = command(config)
+        self.argv = command(config, check)
         self.state = "new"
 
     def send(self, op, **args):
@@ -67,11 +74,11 @@ class Remote:
             self.stream = value["stream"]
             self.pin = dict(value["pin"])
             check_pin(self.job, self.pin)
-            need(value["blocked"] == BLOCKED)
+            need(value["blocked"] == expected(self.job["seat"], self.job["grant"]))
         need(value["stream"] == self.stream and value["pin"] == self.pin)
-        if stage in ("ready", "written", "blocked", "denied"):
-            check_snapshot(self.job["seat"], value["snapshot"], self.report if stage == "written" else None)
-        if stage in ("written", "blocked", "denied"):
+        if stage in ("ready", "written", "blocked", "tried"):
+            check_snapshot(self.job["seat"], self.notice, value["snapshot"], self.report if stage == "written" else None)
+        if stage in ("written", "blocked", "tried"):
             self.host_last_verified_ns = tick
         if stage == "clean":
             self.host_clean_ns = tick
@@ -81,7 +88,8 @@ class Remote:
         need(self.state == "new")
         self.state = "starting"
         # Without this flag Windows opens a visible console for ssh and its proxy.
-        self.process = sp.Popen(self.argv, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL,
+        env = None if self.argv[0] != "/bin/bash" else dict(os.environ, HOME=os.path.expanduser("~"))
+        self.process = sp.Popen(self.argv, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL,
                                 creationflags=getattr(sp, "CREATE_NO_WINDOW", 0))
         self.timer = threading.Timer(287, self.process.kill)
         self.timer.daemon = True
@@ -107,7 +115,7 @@ class Remote:
     def submit(self, report, digest):
         need(self.state == "allowed")
         self.state = "pending"
-        self.report = check_action(self.job["seat"], report, digest)
+        self.report = check_action(self.job["seat"], report, digest, self.notice)
         self.send("accept", report=report, digest=digest)
         result = self.receive("written")
         need(result["state"] == "spent" and result["actionHash"] == digest)
@@ -115,13 +123,19 @@ class Remote:
         return result
 
     def attempt(self, action):
-        """Let the sandbox try it. Anything but a policy refusal stops the job."""
+        """Let the sandbox try it. An answer that differs from the policy stops the job."""
         need(self.state == "allowed")
         self.state = "pending"
-        digest = attempt_digest(self.job["seat"], action)
+        seat, grant = self.job["seat"], self.job["grant"]
+        digest, code = attempt_digest(seat, action), outcome(seat, grant, action)
+        read = action[0] == "read"
+        content = office_files(self.notice)[action[1][len("/office/"):]] if read and code == 0 else None
+        if not read and code == 0:
+            self.notice = action[2]
         self.send("attempt", action=action)
-        result = self.receive("denied")
-        need(result["state"] == "spent" and result["errno"] == 13 and result["actionHash"] == digest)
+        result = self.receive("tried")
+        need(result["state"] == "spent" and type(result["errno"]) is int and result["errno"] == code)
+        need(result["actionHash"] == digest and result["content"] == content)
         self.finish()
         return result
 

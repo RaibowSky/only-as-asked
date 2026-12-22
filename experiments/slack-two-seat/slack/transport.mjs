@@ -4,14 +4,16 @@ import {spawnSync} from 'node:child_process';
 import {closeSync,fstatSync,lstatSync,openSync,readSync,realpathSync} from 'node:fs';
 import {bindSocket} from './socket.mjs';
 import {routes} from './receiver.mjs';
-import {join,resolve,relative,isAbsolute} from 'node:path';
+import {join,resolve,relative,isAbsolute,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+const WINDOWS=process.platform==='win32';
+const supported=WINDOWS||process.platform==='linux';
 function operatorRoot(dir){
-  need(process.platform==='win32' && typeof dir==='string' && /^[A-Za-z]:[\\/]/.test(dir));
+  need(typeof dir==='string' && (WINDOWS?/^[A-Za-z]:[\\/]/:/^\//).test(dir));
   const path=resolve(dir);
   const rel=relative(fileURLToPath(new URL('../',import.meta.url)),path);
-  need((isAbsolute(rel)||rel.startsWith('..\\')) && path.length>3 &&
+  need((isAbsolute(rel)||rel.startsWith('..'+sep)) && path.length>3 &&
     !/[\x00-\x1f:"<>|?*]/.test(path.slice(2)) && realpathSync.native(path)===path);
   return path;
 }
@@ -37,6 +39,16 @@ export function settingsShape(text){
 // Fixed, non-synced operator location. Check both owners, directory and file
 // ACLs before reading. Do not pass file contents to a shell or change ACLs.
 function privateAccess(root,path){
+  if(!WINDOWS){
+    // Linux: one ordinary account owns both, and nobody else has any access.
+    const uid=process.getuid();
+    need(uid!==0 && uid===process.geteuid());
+    for(const p of [root,path]){
+      const s=lstatSync(p);
+      need(!s.isSymbolicLink() && s.uid===uid && (s.mode&0o077)===0);
+    }
+    return;
+  }
   const script=String.raw`
 $ErrorActionPreference='Stop'
 $me=[Security.Principal.WindowsIdentity]::GetCurrent()
@@ -68,8 +80,8 @@ foreach($path in @($env:OAA_DIR,$env:OAA_FILE)){
   need(!acl.error && acl.status===0);
 }
 function privateFile(root,file){
-  need(process.platform==='win32' && ['slack.env','bindings.json'].includes(file));
-  const path=root+'\\'+file;
+  need(supported && ['slack.env','bindings.json'].includes(file));
+  const path=join(root,file);
   const stat=()=>{
     need(realpathSync.native(root)===root && realpathSync.native(path)===path && lstatSync(root).isDirectory());
     const v=lstatSync(path,{bigint:true});
@@ -295,8 +307,8 @@ export function preflightWindowsSlack(privateDir){
 
 export async function startWindowsSlack({privateDir,lanes,authorizeLive,observe}={}){
   try{
-    need(process.platform==='win32' && typeof authorizeLive==='function' && await authorizeLive()===true);
-    // A separate clean Windows process is required for the live role.
+    need(supported && typeof authorizeLive==='function' && await authorizeLive()===true);
+    // A separate clean process is required for the live role.
     need(!process.execArgv.length && !['NODE_OPTIONS','NODE_DEBUG','NODE_DEBUG_NATIVE','NODE_TLS_REJECT_UNAUTHORIZED',
       'NODE_EXTRA_CA_CERTS','NODE_USE_ENV_PROXY','NODE_V8_COVERAGE','SSLKEYLOGFILE'].some(k=>Object.hasOwn(process.env,k)));
     const root=operatorRoot(privateDir);
@@ -304,8 +316,8 @@ export async function startWindowsSlack({privateDir,lanes,authorizeLive,observe}
     need(typeof assertKitLiveLanes==='function');
     const bindings=readWindowsBindings(privateDir);
     need(await assertKitLiveLanes(lanes,bindings)===true);
-    need(['A','B'].every(s=>typeof lanes[s].current==='function'&&typeof lanes[s].capture==='function'));
-    const store=root+'\\admissions.db';
+    need(Object.keys(bindings.members).every(s=>typeof lanes[s].current==='function'&&typeof lanes[s].capture==='function'));
+    const store=join(root,'admissions.db');
     for(const tail of ['','-journal','-wal','-shm','.owner','.owner-journal','.owner-wal','.owner-shm']){
       const path=store+tail;
       const st=lstatSync(path,{throwIfNoEntry:false});

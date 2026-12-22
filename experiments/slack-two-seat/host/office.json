@@ -1,0 +1,23 @@
+{
+  "notice": "Company notice: Friday maintenance starts at 18:00.",
+  "people": [
+    {"seat": "A", "name": "Rainbow Sky", "desk": "rainbow-sky", "role": "member", "first": "open", "tickets": [
+      ["A-731", "open", "Checkout fails after the shipping step. The customer tried two cards on Tuesday and Wednesday. Both times the page returned to the cart with no error. They have not been able to pay."],
+      ["A-732", "resolved", "Address labels printed one line too low on the 4x6 printer. Fixed in patch 8.2. The warehouse has not confirmed the new labels yet."],
+      ["A-733", "open", "Invoice export finishes, but the email has no PDF attached. The customer can still download the invoice from the account page."],
+      ["A-734", "resolved", "Receipts were sent twice for split shipments. Fixed in patch 8.2. No duplicates seen since Thursday."]
+    ]},
+    {"seat": "B", "name": "NING", "desk": "ning", "role": "member", "first": "resolved", "tickets": [
+      ["B-284", "open", "Terminal 3 rejects every login since the Wednesday restart. Staff are sharing terminal 2, and the queue is long at noon."],
+      ["B-285", "resolved", "Gift messages were missing from packing slips. Fixed in patch 8.2. Two sample slips looked right."],
+      ["B-286", "resolved", "Tracking links opened a blank page on phones. Fixed in patch 8.2. Not yet checked on older Android phones."],
+      ["B-287", "open", "Refund button is greyed out for orders older than 30 days. Support is issuing those refunds by hand, about five a day."]
+    ]},
+    {"seat": "C", "name": "Morgan", "desk": "morgan", "role": "manager", "first": "open", "tickets": [
+      ["C-512", "open", "The card terminal contract ends on January 15. The supplier has sent two renewal offers and wants an answer by Friday."],
+      ["C-513", "resolved", "The office printer lease was renewed for 12 months. The signed copy is in the shared drawer."],
+      ["C-514", "open", "Two people asked for the same week off in February. Neither request has been answered."],
+      ["C-515", "resolved", "The cleaning company was paid twice in November. The second payment came back on Monday."]
+    ]}
+  ]
+}

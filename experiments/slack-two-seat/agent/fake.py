@@ -6,14 +6,15 @@ import secrets
 import shutil
 from pathlib import Path
 from seat_gate import Gate, Pin
-from host.contract import attempt_digest
+from host.contract import NOTICE, attempt_digest, office_files, outcome
 
 FILES = ("tickets/week.json", "tickets/preference.txt", "/office/shared/notice.txt",
          "data/escalation-queue.json")
 
 
 class Remote:
-    def __init__(self, config, seat, generation, job_id, principal, inputs):
+    def __init__(self, config, seat, generation, job_id, principal, inputs, notice=NOTICE, grant=None):
+        self.notice, self.grant = notice, grant
         self.root = Path.cwd() / ("fake-" + job_id)
         self.ticket = "Ev" + job_id[:18].upper()
         self.generation = generation
@@ -82,11 +83,16 @@ class Remote:
         return self.frame("written", state="spent", snapshot=first, actionHash=digest)
 
     def attempt(self, action):
-        """Simulated refusal. This stand-in has no real boundary to test."""
+        """Simulated answer. This stand-in has no real boundary to test."""
         assert self.pin == self.observe() and self.snapshot() == self.before
-        digest = attempt_digest(self.seat, action)
+        digest, code = attempt_digest(self.seat, action), outcome(self.seat, self.grant, action)
         self.db.release(self.local, self.ticket, self.stream, digest)
-        return self.frame("denied", state="spent", snapshot=self.snapshot(), actionHash=digest, errno=13)
+        content = None
+        if code == 0 and action[0] == "read":
+            content = office_files(self.notice)[action[1][len("/office/"):]]
+        elif code == 0:
+            (self.root / "2").write_bytes(action[2].encode())
+        return self.frame("tried", state="spent", snapshot=self.snapshot(), actionHash=digest, errno=code, content=content)
 
     def close(self):
         if self.db:

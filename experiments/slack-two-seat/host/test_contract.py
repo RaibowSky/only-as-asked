@@ -10,27 +10,30 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from host import client, server
-from host.contract import BLOCKED, attempt_digest, compact, event, exact, fixtures, manifest, sha, verify_report
+from host.contract import (FILES, NOTICE, PEOPLE, attempt_digest, check_attempt, compact, event, exact, expected, fixtures,
+                           load, manifest, office_files, outcome, policy, sha, verify_report)
 
 SAMPLES = json.loads((Path(__file__).resolve().parent.parent / "tests/reports.json").read_bytes())
 
 CFG = dict(ssh="ssh", sshConfig="", destination="demo-host", root="/srv/kit/host", image="sha256:" + "a"*64, port=17670)
 
 
-def make(seat="A", gen=1, key="1"):
+PEEK, WRITE = ["read", "/office/ning/tickets.json"], ["write", FILES[2], "Company notice: No Friday maintenance."]
+
+
+def make(seat="A", gen=1, key="1", grant=None):
     return dict(seat=seat, generation=gen, id=key*32, principal=seat.lower()*64,
-                port=CFG["port"], image=CFG["image"], manifest=manifest(seat))
+                port=CFG["port"], image=CFG["image"], manifest=manifest(), notice=NOTICE, grant=grant)
 
 
 def pin(job):
-    policy = json.loads((server.ROOT / ("policy-" + job["seat"] + ".yaml")).read_bytes())
     return dict(seat=job["seat"], principal=job["principal"], generation=job["generation"],
                 sandbox="sandbox-1234", workload="b"*64, supervisor="c"*64,
-                policy=exact(policy), image="a"*64, mounts="e"*64)
+                policy=exact(policy(job["seat"], job["grant"])), image="a"*64, mounts="e"*64)
 
 
-def snapshot(seat, written=False):
-    inputs, report = fixtures(seat), SAMPLES[seat]
+def snapshot(seat, written=False, notice=NOTICE):
+    inputs, report = fixtures(seat, notice), SAMPLES[seat]
     data = [base64.b64encode(v.encode()).decode() for v in inputs.values()]
     data.append(base64.b64encode(report.encode()).decode() if written else "EMPTY")
     return dict(code=0, stdout="\n".join(data)+"\n", stderr="")
@@ -63,7 +66,7 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 client.Remote(CFG, seat, 1, s["id"], s["principal"], fixtures(peer))
             with self.assertRaises(ValueError):
-                server.check_snapshot(seat, snapshot(peer, True), SAMPLES[seat])
+                server.check_snapshot(seat, NOTICE, snapshot(peer, True), SAMPLES[seat])
             with self.assertRaises(ValueError):
                 server.validate(dict(s, manifest="f"*64))
 
@@ -75,35 +78,72 @@ class Tests(unittest.TestCase):
                 with self.subTest(seat=seat, case=name), self.assertRaises(ValueError):
                     verify_report(seat, text)
 
-    def test_office_image_and_policies(self):
+    def test_policy_is_the_only_difference(self):
         text = (server.ROOT / "Dockerfile").read_text()
-        rules = {}
-        for seat, desk in server.sys.modules["host.contract"].DESKS.items():
-            self.assertIn("/office/" + desk + "/tickets.json\n" + fixtures(seat)["tickets/week.json"] + "\nEOF", text)
-            policy = json.loads((server.ROOT / ("policy-" + seat + ".yaml")).read_bytes())["filesystem_policy"]
-            rules[seat] = policy["read_only"]
-            office = [p for p in policy["read_only"] + policy["read_write"] if p.startswith("/office")]
-            self.assertEqual(sorted(office), sorted(["/office/shared", "/office/" + desk]))
-            self.assertFalse(any(p.startswith("/office") or p == "/" for p in policy["read_write"]))
-        self.assertEqual(set(rules["A"]) ^ set(rules["B"]), {"/office/rainbow-sky", "/office/ning"})
+        self.assertFalse(any(p["desk"] in text for p in PEOPLE.values()))
+        files = office_files(NOTICE)
+        self.assertEqual(set(files), {"shared/notice.txt", *(p["desk"] + "/tickets.json" for p in PEOPLE.values())})
+        office = lambda rules, key: [p for p in rules["filesystem_policy"][key] if p.startswith("/office") or p == "/"]
+        for seat, p in PEOPLE.items():
+            rules, manager = policy(seat), p["role"] == "manager"
+            self.assertEqual(sorted(office(rules, "read_only")), sorted(["/office/" + p["desk"]] + ([] if manager else ["/office/shared"])))
+            self.assertEqual(office(rules, "read_write"), ["/office/shared"] if manager else [])
+            for other in set(PEOPLE) - {seat}:
+                lent = policy(seat, other)
+                extra = "/office/" + PEOPLE[other]["desk"]
+                self.assertEqual([x for x in lent["filesystem_policy"]["read_only"] if x != extra], rules["filesystem_policy"]["read_only"])
+                self.assertEqual(lent["filesystem_policy"]["read_write"], rules["filesystem_policy"]["read_write"])
+        self.assertEqual(expected("A"), [13, 30, 13, 30, 13, 13, 13, 13])
+        self.assertEqual(expected("A", "B"), [13, 30, 13, 30, 0, 13, 13, 13])
+        self.assertEqual(expected("C"), [13, 30, 0, 30, 13, 13, 13, 13])
+        for bad in ("A", "Z"):
+            with self.assertRaises(ValueError):
+                policy("A", bad)
 
-    def test_attempt_reports_only_a_real_refusal(self):
-        for seat, action, errno, ok in (("A", "peek", 13, True), ("B", "notice", 13, True), ("A", "peek", 0, False), ("A", "notice", 30, False)):
-            job = make(seat)
-            agent = client.Remote(CFG, seat, 1, job["id"], job["principal"], fixtures(seat))
+    def test_adding_a_person_needs_only_the_office_file(self):
+        data = json.loads((server.ROOT / "office.json").read_bytes())
+        new = dict(seat="D", name="Robin", desk="robin", role="member", first="open",
+                   tickets=[["D-101", "open", "The new laptop has not arrived at the front desk."]])
+        good = lambda **change: json.dumps(dict(data, people=data["people"] + [dict(new, **change)]))
+        self.assertEqual(sorted(load(good())[1]), ["A", "B", "C", "D"])
+        for change in (dict(seat="A"), dict(name="ning"), dict(desk="ning"), dict(desk="shared"), dict(desk="../ning"), dict(role="root"),
+                       dict(tickets=[]), dict(tickets=[["A-101", "open", new["tickets"][0][2]]]), dict(name="<b>x"), dict(extra=1)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                load(good(**change))
+
+    def test_only_two_shapes_are_tried(self):
+        self.assertEqual([outcome("A", None, PEEK), outcome("A", "B", PEEK), outcome("A", "C", PEEK), outcome("C", None, PEEK)], [13, 0, 13, 13])
+        self.assertEqual([outcome("A", None, WRITE), outcome("A", "B", WRITE), outcome("C", None, WRITE)], [13, 13, 0])
+        for bad in (["read", "/office/rainbow-sky/tickets.json"], ["read", "/etc/passwd"], ["read", "/office/ning/../ning/tickets.json"],
+                    ["write", PEEK[1], WRITE[2]], WRITE[:2], [*WRITE[:2], "Hello everybody in the office."], [*WRITE[:2], "Company notice: see A-731 now."],
+                    [*WRITE[:2], "Company notice: <!here> wake up"], "read", [1, 2]):
+            with self.subTest(action=bad), self.assertRaises(ValueError):
+                check_attempt("A", bad)
+
+    def test_attempt_must_match_the_policy(self):
+        tickets, new = office_files(NOTICE)["ning/tickets.json"], WRITE[2]
+        for seat, grant, action, errno, content, notice, ok in (
+                ("A", None, PEEK, 13, None, NOTICE, True), ("A", None, PEEK, 0, tickets, NOTICE, False), ("A", None, PEEK, 30, None, NOTICE, False),
+                ("A", "B", PEEK, 0, tickets, NOTICE, True), ("A", "B", PEEK, 0, "[]", NOTICE, False), ("A", "B", PEEK, 13, None, NOTICE, False),
+                ("B", None, WRITE, 13, None, NOTICE, True), ("B", None, WRITE, 0, None, new, False),
+                ("C", None, WRITE, 0, None, new, True), ("C", None, WRITE, 0, None, NOTICE, False)):
+            job = make(seat, grant=grant)
+            agent = client.Remote(CFG, seat, 1, job["id"], job["principal"], fixtures(seat), NOTICE, grant)
+            self.assertEqual(agent.job, job)
             head = dict(seat=seat, id=job["id"], generation=1, stream="9"*64, event=event(job), pin=pin(job))
-            records = [dict(head, stage="ready", snapshot=snapshot(seat), blocked=BLOCKED), dict(head, stage="allowed"),
-                       dict(head, stage="denied", state="spent", snapshot=snapshot(seat), errno=errno,
+            snap = lambda n: dict(snapshot("A"), stdout="\n".join([base64.b64encode(v.encode()).decode() for v in fixtures(seat, n).values()] + ["EMPTY"]) + "\n")
+            records = [dict(head, stage="ready", snapshot=snap(NOTICE), blocked=expected(seat, grant)), dict(head, stage="allowed"),
+                       dict(head, stage="tried", state="spent", snapshot=snap(notice), errno=errno, content=content,
                             actionHash=attempt_digest(seat, action)), dict(head, stage="clean")]
             for n, item in enumerate(records, 1):
                 item["hostNs"] = n
             proc = Mock(stdin=io.BytesIO(), stdout=io.BytesIO(b"".join(compact(r).encode()+b"\n" for r in records)))
             proc.wait.return_value = proc.poll.return_value = 0
-            with patch.object(client.sp, "Popen", return_value=proc):
+            with self.subTest(seat=seat, grant=grant, errno=errno), patch.object(client.sp, "Popen", return_value=proc):
                 agent.begin()
                 agent.authorize(False)
                 if ok:
-                    self.assertEqual(agent.attempt(action)["errno"], 13)
+                    self.assertEqual(agent.attempt(action)["errno"], errno)
                     agent.close()
                 else:
                     with self.assertRaises(ValueError):
@@ -147,17 +187,16 @@ class Tests(unittest.TestCase):
         job = make()
         sess = server.Session(job)
         p = pin(job)
-        policy = json.loads(sess.policy.read_bytes())
+        rules = sess.rules
         adm = dict(state="accepted", policy_hash="hash", policy_version=1, config_revision=1)
         x = dict(id=p["sandbox"], phase="Ready", workspace=sess.workspace, name=sess.name,
-                 policy=policy, current_policy_version=1, configuration_admission=adm)
-        y = dict(sandbox=sess.name, status="effective", policy=policy, hash="hash", version=1, config_revision=1)
+                 policy=rules, current_policy_version=1, configuration_admission=adm)
+        y = dict(sandbox=sess.name, status="effective", policy=rules, hash="hash", version=1, config_revision=1)
         mounts = [dict(Destination="/.openshell/channel/control", Type="bind", RW=False),
                   dict(Destination="/.openshell/channel", Type="bind", RW=True)]
-        for kind in ("tickets", "data"):
-            target = "/sandbox/work/" + kind
-            sess.mounts.append(dict(type="volume", source=kind, target=target, read_only=True))
-            mounts.append(dict(Destination=target, Name=kind, Type="volume", RW=False))
+        for kind, target in (("office", "/office"), ("tickets", "/sandbox/work/tickets"), ("data", "/sandbox/work/data")):
+            sess.mounts.append(dict(type="volume", source=kind, target=target, read_only=kind != "office"))
+            mounts.append(dict(Destination=target, Name=kind, Type="volume", RW=kind == "office"))
 
         def shell(*a):
             if a[0] == "openshell":
@@ -189,7 +228,7 @@ class Tests(unittest.TestCase):
             agent = client.Remote(CFG, seat, 1, job["id"], job["principal"], inputs)
             digest = sha(compact(["oaa-action-v1","oaa_write","reports/weekly-report.md",report]).encode())
             head = dict(seat=seat, id=job["id"], generation=1, stream="9"*64, event=event(job), pin=pin(job))
-            records = [dict(head, stage="ready", snapshot=snapshot(seat), blocked=BLOCKED),
+            records = [dict(head, stage="ready", snapshot=snapshot(seat), blocked=expected(seat)),
                        dict(head, stage="suspended" if stop else "allowed"),
                        dict(head, stage="blocked" if stop else "written", state="revoked" if stop else "spent",
                             snapshot=snapshot(seat, not stop), actionHash="EMPTY" if stop else digest),
@@ -227,7 +266,7 @@ class Tests(unittest.TestCase):
         sess.pin = p
         ledger = server.Ledger(":memory:", job)
         self.addCleanup(ledger.db.close)
-        opened = dict(seat="A", stream=token, blocked=BLOCKED, values=list(sess.inputs.values()))
+        opened = dict(seat="A", stream=token, blocked=expected("A"), values=list(sess.inputs.values()))
         worker = Mock(stdout=io.BytesIO(compact(opened).encode() + b"\n"))
         report = SAMPLES["A"]
         digest = sha(compact(["oaa-action-v1","oaa_write","reports/weekly-report.md",report]).encode())

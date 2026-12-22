@@ -35,10 +35,10 @@ export function settings(live=false){
   check(cfg.python==='auto'||typeof cfg.python==='string'&&isAbsolute(cfg.python));
   if(live){
     const h=cfg.host;
-    check(process.platform==='win32'&&isAbsolute(cfg.privateDir)&&
+    check(['win32','linux'].includes(process.platform)&&isAbsolute(cfg.privateDir)&&
       /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/.test(h.destination)&&
       /^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)+$/.test(h.root)&&
-      h.root.endsWith('/host')&&(h.ssh==='ssh'||(isAbsolute(h.ssh)&&/[\\/]ssh(?:\.exe)?$/i.test(h.ssh)))&&
+      h.root.endsWith('/host')&&(h.ssh==='ssh'||h.ssh==='local'&&process.platform==='linux'||(isAbsolute(h.ssh)&&/[\\/]ssh(?:\.exe)?$/i.test(h.ssh)))&&
       (h.sshConfig===''||(typeof h.sshConfig==='string'&&isAbsolute(h.sshConfig)&&statSync(h.sshConfig).isFile()))&&
       /^sha256:[0-9a-f]{64}$/.test(h.image)&&h.image!=='sha256:'+'0'.repeat(64)&&
       Number.isInteger(h.port)&&h.port>=1024&&h.port<=65535);
@@ -58,6 +58,7 @@ export function python(cfg){
   throw Error('Python 3.11+ with sqlite3 required');
 }
 export function sshStarts(cfg){
+  if(cfg.host.ssh==='local')return 'not needed, same machine';
   const r=spawnSync(cfg.host.ssh,['-V'],{timeout:8000,windowsHide:true,env:childEnv()});
   check(!r.error&&r.status===0);
 }
