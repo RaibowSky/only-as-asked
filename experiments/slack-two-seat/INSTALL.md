@@ -29,9 +29,9 @@ Edit [host/office.json](host/office.json) first if you want other names. It list
 bash setup.sh
 ```
 
-It installs the packages, builds the sandbox image, starts a private OpenShell gateway on this machine and writes `config.json`. It can be run again.
+It installs the packages, builds the sandbox image, starts a private OpenShell gateway on this machine and writes `config.json`. It can be run again. It takes the first free port from 17710, or use `bash setup.sh PORT`. It also creates the private folder `~/.own-desk` for step 4, unless `config.json` already names another `privateDir`.
 
-**Expect** one line per attempt at the end, all `PASS`, and `12 of 12 as the policy says` for the three sample people. "Blocked" is the right answer for another person's desk. "Opened" is right only after the owner said yes. This takes about a minute and uses no model and no Slack.
+**Expect** one line per attempt at the end, all `PASS`, and `12 of 12 as the policy says` for the three sample people. It is four lines per person, so 16 for four people. "Blocked" is the right answer for another person's desk. "Opened" is right only after the owner said yes. The check takes about a minute, the first installation two or three. It uses no model and no Slack.
 
 If a line says `FAIL`, the sandboxes on this machine do not keep people apart. Stop there and do not connect Slack.
 
@@ -89,4 +89,4 @@ bash host/gateway.sh stop
 docker image rm oaa-kit:office-v2
 ```
 
-Then delete this folder and `~/.own-desk`, and remove the app in Slack.
+Skip the second line if another copy of this kit on the same machine still uses the image. Then delete this folder and `~/.own-desk`, and remove the app in Slack.

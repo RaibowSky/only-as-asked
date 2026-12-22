@@ -1,11 +1,12 @@
 #!/bin/bash
 # One Linux machine, one ordinary account. Safe to run again. Creates only files inside
-# this folder, one Docker image and one local OpenShell gateway.
+# this folder, ~/.own-desk for the Slack files, one Docker image and one local gateway.
+# Without PORT it takes the first free one from 17710.
 # usage: bash setup.sh [PORT]
 set -euo pipefail
 umask 077
 cd "$(dirname "$(readlink -f "$0")")"
-port=${1:-17710}; image=oaa-kit:office-v2
+port=${1:-}; image=oaa-kit:office-v2
 say(){ printf '\n== %s\n' "$*"; }
 stop(){ printf 'STOP  %s\n' "$*" >&2; exit 1; }
 say '1/6 What this machine has'
@@ -23,9 +24,21 @@ say '2/6 Packages'
 say '3/6 Sandbox image'
 # The host reads its own folder, so it must be private.
 chmod 700 host; mkdir -p host/state; chmod 700 host/state
-docker build --quiet --tag $image - <host/Dockerfile
+# A rebuild gets a new ID. Another copy of this kit on the same machine may use the
+# image, so one that came from exactly this Dockerfile is kept.
+recipe=$(sha256sum host/Dockerfile | cut -d' ' -f1)
+have=$(docker image inspect $image --format '{{index .Config.Labels "own-desk.recipe"}}' 2>/dev/null || true)
+if [[ $have == "$recipe" ]]; then echo 'Already built.'
+elif docker image inspect $image >/dev/null 2>&1; then stop "An image named $image exists and was not built from this Dockerfile. Another install may need it. Remove it first if nothing does: docker image rm $image"
+else docker build --quiet --label "own-desk.recipe=$recipe" --tag $image - <host/Dockerfile; fi
 say '4/6 OpenShell gateway'
-if [[ $(bash host/gateway.sh status) == running ]]; then bash host/gateway.sh people; else bash host/gateway.sh start "$port"; fi
+if [[ $(bash host/gateway.sh status) == running ]]; then bash host/gateway.sh people; else
+  if [[ -z $port ]]; then for port in {17710..17760}; do [[ -z $(ss -ltnH "sport = :$port") ]] && break; done; fi
+  [[ -z $(ss -ltnH "sport = :$port") ]] || stop "Port $port is in use. Choose another: bash setup.sh PORT"
+  # A stopped gateway keeps the port it was created with.
+  [[ -e host/home/gateway.toml ]] && port=$(sed -n 's/.*127\.0\.0\.1:\([0-9]*\)".*/\1/p' host/home/gateway.toml | head -1)
+  bash host/gateway.sh start "$port"
+fi
 port=$(sed -n 's/.*127\.0\.0\.1:\([0-9]*\)".*/\1/p' host/home/gateway.toml | head -1)
 say '5/6 Settings'
 IMAGE=$(docker image inspect $image --format '{{.Id}}') PORT=$port node -e '
