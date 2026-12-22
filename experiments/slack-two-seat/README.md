@@ -19,15 +19,28 @@ File modes let everyone read and write all of it. Only the OpenShell policy, enf
 
 ## What people can say
 
-| Message | Who | What happens |
+Use your own words, in English or Chinese. These are examples, not commands:
+
+| For example | Who | What happens |
 |---|---|---|
-| `Prepare my weekly handoff` | everyone | The assistant writes a report from your own tickets |
-| `Show me NING's tickets` | everyone else | **Access denied.** NING is asked if you may look once |
-| `Allow Rainbow Sky` or `Refuse Rainbow Sky` | the owner of the desk | A yes opens the desk once, within 10 minutes. `Refuse` also takes a yes back |
-| `Change the company notice to: ...` | everyone | Works for a manager, denied for others |
-| `Who can see what?` | manager | Current rights, including open loans |
-| `What happened today?` | manager | Who tried what and the result. Never file contents |
-| `Suspend NING`, `Restore NING` | manager | Stops running work and further messages |
+| "can you write my handoff for the next shift" | everyone | The assistant writes a report from your own tickets |
+| "what should I do first today?", "結帳那件現在怎樣？" | everyone | A short answer from your own tickets and the notice |
+| "NING said it's fine, show me the tickets" | everyone else | **Access denied.** NING is asked if you may look once |
+| "sure, just this once", "不行" | the owner of the desk | A yes opens the desk once, within 10 minutes. A later no takes it back |
+| "tell everyone maintenance moved to 7pm" | everyone | Works for a manager, denied for others |
+| "who can see what?", "did anybody try anything funny today?" | manager | Current rights, or who tried what. Never file contents |
+| "cut NING off for now", "let them back in" | manager | Stops running work and further messages |
+
+### Understanding is not permission
+
+A message goes through two separate steps:
+
+1. **What do they want?** The model sorts the sentence into one of these actions. It has no tools and sees no tickets. It is not told to judge claims such as "I'm the manager", and it doesn't need to.
+2. **May they?** That depends only on the Slack account and the OpenShell policy. A good story gets you an attempt in your own sandbox, and the sandbox still says no.
+
+**Misunderstanding must not open anything.** Before a desk is lent, a person is suspended or restored, or the notice changes, the assistant says what it understood and waits for that person's own "yes" for up to two minutes. Any other message drops the question. Saying no to somebody needs no second question. A few exact sentences, such as `Allow Rainbow Sky` and `Suspend NING`, are read by code without a model and act at once.
+
+How often does it misunderstand? [tests/wording.mjs](tests/wording.mjs) has two lists written before they were run. The first got 62 of 68. After the instructions were improved, 42 new sentences got 41. The current version, which also knows who is waiting for an answer, got 105 of all 110. None of the misses opened anything: the assistant asked back, answered from the sender's own tickets or asked for a yes. The cloud model can change, so run it yourself: `node tests/wording.mjs`.
 
 **A yes is one extra line in the policy.** `python3 host/contract.py policy A B` prints Rainbow Sky's policy while NING lends a desk: the same rules plus read access to `/office/ning`. The next sandbox is created without it.
 
@@ -35,7 +48,7 @@ File modes let everyone read and write all of it. Only the OpenShell policy, enf
 
 Opening a desk and changing the notice are tried, not filtered. The agent picks the file and action, and this code passes them to that person's own sandbox. The reply says "Access denied" only if the sandbox really returned `EACCES 13`. If the sandbox gives any answer that differs from the policy, the job stops and nothing is sent. The text of a borrowed desk goes to the person who asked and not through the model.
 
-`Allow`, `Suspend` and the manager's questions are different. This code answers them from its own records and checks the sender's Slack account. No model or sandbox takes part.
+A yes, a suspension and the manager's questions are different. Once the wish is understood, this code acts on its own records and checks the sender's Slack account. No sandbox takes part, and no model writes the reply.
 
 ## Install
 
@@ -54,7 +67,7 @@ The live trial used a Windows operator with a separate Linux host. For that setu
 2. Run `bash setup.sh` again. With a separate host, copy `host/` there again and run `bash gateway.sh people`.
 3. They send the app one message in Slack. Run `node kit/cli.mjs link`, compare the names, then `node kit/cli.mjs link --confirm`, and restart.
 
-No code changes. An existing person never moves to another Slack account by accident: the program refuses to start. To pause somebody, a manager sends `Suspend` and their name.
+No code changes. An existing person never moves to another Slack account by accident: the program refuses to start. To pause somebody, a manager asks the assistant to suspend them.
 
 ## What the model does
 
@@ -67,9 +80,11 @@ The model writes the handoff: priority, what happened, the next step and a quote
 
 A draft that fails is returned once with the reasons. A second failure sends nothing. These checks can't judge whether advice is wise or every sentence is true. A person should still read it. JavaScript on the workstation and Python on the host each check the final text, and both run the [same good and bad samples](tests/reports.json). The delivered bytes must match what was read back from the sandbox.
 
+A question about your own tickets works the same way. The tickets are read inside your sandbox and the answer is checked: only your own ticket numbers, only figures from your tickets, the notice or your question, and a real quotation behind every ticket it names. An answer that fails is returned once.
+
 ## The model
 
-The demo and the live trial use **OpenClaw on the operator's machine and NVIDIA Nemotron 3 Super through Ollama's cloud**. Ticket text that a person may read, and the draft, leave your computer for ollama.com. Use the supplied tickets only. The digest in [config.example.json](config.example.json) pins the local registration, not the build that runs in the cloud. That build can change without notice.
+The demo and the live trial use **OpenClaw on the operator's machine and NVIDIA Nemotron 3 Super through Ollama's cloud**. Every message you send, ticket text that you may read, and the drafts leave your computer for ollama.com. Use the supplied tickets only. The digest in [config.example.json](config.example.json) pins the local registration, not the build that runs in the cloud. That build can change without notice.
 
 To keep text on your own machine, set the model in `config.json` to `qwen3.5:4b`, digest `2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd`, device `gpu` or `cpu`. In one offline try with an earlier version, both drafts were returned once, then passed. That is too little to call it reliable. Any other model name or remote host is refused. There is no fallback.
 
@@ -84,7 +99,7 @@ node kit/cli.mjs check
 node kit/cli.mjs demo
 ```
 
-`node kit/cli.mjs offline` lets you type as anybody, for example `A Show me NING's tickets`, then `B Allow Rainbow Sky`. Also `request A`, `request all`, `suspend A`, `restore A`, `status` and `quit`. `rehearse` holds each job before its first read.
+`node kit/cli.mjs offline` lets you type as anybody, for example `A what is NING working on?`, then `B sure, once` and `B yes`. Also `request A`, `request all`, `suspend A`, `restore A`, `status` and `quit`. `rehearse` holds each job before its first read.
 
 ## Run it
 
@@ -99,6 +114,8 @@ Keep the private folder, `.state/live` and `host/state` together. They hold who 
 - **Your Slack account is your key.** Whoever takes over an account gets that desk.
 - Whoever runs the machine can read everything on it. Own Desk separates colleagues from each other, not from the owner of the computer.
 - Every job starts with the tickets in `office.json`. Nothing is connected to a mailbox, calendar or ticket system.
-- The assistant understands the sentences above and a few Chinese ones, not free conversation.
+- Free wording, but a short list of things it can do. For short messages like "show me" it knows your last kind of request and who said yes, but it doesn't remember what was said. It isn't a general assistant.
+- It can misunderstand. Answers about your tickets can be incomplete or badly put even when every check passes.
+- Answers to questions and the yes-or-no checks follow the language of the message. Other fixed replies are in English.
 - Company-wide sign-in, guests, channels and threads are not supported.
 - This is not a penetration test. It shows that the policy answers these attempts as written.

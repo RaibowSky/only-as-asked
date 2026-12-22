@@ -10,7 +10,7 @@ import {root,childEnv,settings,packages,python} from './config.mjs';
 import {check,hash,routes} from '../slack/receiver.mjs';
 import {principalOf} from '../slack/employee.mjs';
 import {parseRequest,canRun,attemptOf,CONTROL,MANAGER} from '../slack/request.mjs';
-import {understand,sort,words} from '../slack/understand.mjs';
+import {understand,situation,sort,words} from '../slack/understand.mjs';
 import {confirmDelivery,PREFERENCES} from '../slack/workflow/index.mjs';
 import {office as synthetic} from '../slack/fixtures.mjs';
 import {PEOPLE,NOTICE,person,manages,permits} from '../slack/people.mjs';
@@ -98,10 +98,12 @@ export function office({mode,bindings,namespace=mode,observe=()=>{},pause=null,a
   }
   // The model only suggests what somebody meant. A change of rights or of the notice waits
   // here for that same person's own yes. Exact sentences were read by code and do not wait.
-  const questions=new Map();
+  const questions=new Map(),latest=new Map();
   async function listen(job,generation){
     const {seat}=job,w=words(job.text),say=text=>({kind:'say',text});
-    const r=await understand({seat,text:job.text,members:b.members,ask:reader});
+    const past=latest.get(seat),last=past&&Date.now()-past.at<10*60000?past:null;
+    const r=await understand({seat,text:job.text,members:b.members,ask:reader,now:situation(seat,{last,lent:book.lent(seat),waiting:book.waiting(seat)})});
+    if(['ask','report','peek'].includes(r.kind))latest.set(seat,{kind:{ask:'question',report:'handoff',peek:'look at the tickets of'}[r.kind],target:r.target,at:Date.now()});
     // "Show me then" after a yes means the one desk that was just lent.
     const lent=r.look?book.lent(seat):[];
     if(lent.length===1)return {kind:'peek',target:lent[0]};

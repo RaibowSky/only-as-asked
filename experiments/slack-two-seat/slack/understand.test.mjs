@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {understand,interpret,sort,plainText,yesNo,words,LIMIT} from './understand.mjs';
+import {understand,situation,instructions,interpret,sort,plainText,yesNo,words,LIMIT} from './understand.mjs';
 import {confirmDelivery,PREFERENCES} from './workflow/index.mjs';
 const said=(kind,person='',notice='')=>({kind,person,notice});
 const hear=(seat,text,v,members={})=>understand({seat,text,members,ask:async()=>{if(v instanceof Error)throw v;return v}});
@@ -28,6 +28,11 @@ test('free wording | exact sentences, yes and no never reach the model, and a br
   assert.equal(yesNo('yes, and suspend NING'),undefined);
   assert.deepEqual(await hear('A','what now',none),{kind:'unsure',about:'model'});
   assert.deepEqual(await hear('A','x'.repeat(LIMIT+1),none),{kind:'unsure',about:'length'});
+});
+test('free wording | the situation carries names and actions only',()=>{
+  assert.equal(situation('A',{last:{kind:'look at the tickets of',target:'B'},lent:['B']}),'The last thing Rainbow Sky asked for: look at the tickets of NING. NING has just said yes, so Rainbow Sky may look at the tickets of NING once.');
+  assert.match(situation('B',{waiting:['A']}),/^Rainbow Sky is waiting/);assert.equal(situation('C'),'Nothing is waiting.');
+  assert(!/[A-C]-\d{3}/.test(instructions('A',situation('A',{lent:['B','C'],waiting:['B']}))));
 });
 test('free wording | a mention becomes a known name, other markup disappears',()=>{
   const m={B:{user:'U000000002'}};

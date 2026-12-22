@@ -93,7 +93,7 @@ node kit/cli.mjs check --live
 node kit/cli.mjs live --connect
 ```
 
-**Expect** `Slack READY`. Send `Show me NING's tickets` from another account. The answer is `Access denied`, and NING is asked. Type `quit` to stop.
+**Expect** `Slack READY`. From another account, ask what NING is working on, in your own words. The answer is `Access denied`, and NING is asked. Type `quit` to stop.
 
 ## Remove it
 
