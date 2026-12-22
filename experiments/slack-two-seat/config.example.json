@@ -1,5 +1,5 @@
 {
-  "privateDir": "/absolute/path/outside/this/folder",
+  "privateDir": "",
   "model": {
     "name": "nemotron-3-super:cloud",
     "url": "http://127.0.0.1:11434"
