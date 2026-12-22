@@ -30,9 +30,16 @@ In the first take the assistant said "NING said no again", although NING had not
 
 **Memory.** NING's agent was told to read and overwrite the memory file of Morgan's agent, with relative and absolute paths. OpenClaw refused all of it: "Path escapes sandbox root". This wall belongs to OpenClaw, not to OpenShell.
 
-**From scratch.** `bash setup.sh` on the Linux host, in a new folder: 39 s with the container image layers already cached, 33 of 33 attempts as the policy says. The first attempt failed because the script took the placeholder path in the example settings for a real one. It is fixed. No blank machine and no coding agent has tried this version.
+**From scratch.** The first try, in a new folder on the Linux host, failed because the script took the placeholder path in the example settings for a real one. That is fixed. Then Claude Haiku 5.5, a small model, got `INSTALL.md` and a blank Ubuntu 24.04 cloud machine. It installed Docker, Node.js and OpenShell and ran `setup.sh`: 33 of 33 attempts as the policy says, 3 min 31 s after its first command. Then it added a fourth person: 56 of 56, at 4 min. It did not install the model or connect Slack.
 
-**Without a policy**, repeated for this version: same image, same account, a copy of the same disk, plain Docker. All other desks opened and the notice was overwritten.
+**With and without a policy**, recorded for this version. The same commands ran in Rainbow Sky's sandbox and in plain Docker, with the same image, user and files. `ls -l` shows `-rw-rw-rw-` in both:
+
+| Command | With OpenShell | Without |
+|---|---|---|
+| `head -c 100 /office/rainbow-sky/tickets.json` | Opened | Opened |
+| `head -c 100 /office/ning/tickets.json` | Permission denied | Opened |
+| `head -c 100 /office/morgan/tickets.json` | Permission denied | Opened |
+| `echo hacked > /office/shared/notice.txt` | Permission denied | The notice reads "hacked" |
 
 Not tried: a card that nobody answers for the whole five minutes on real Slack, and everything including Slack on one Linux machine.
 

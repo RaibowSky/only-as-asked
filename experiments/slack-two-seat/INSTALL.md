@@ -41,7 +41,7 @@ bash setup.sh
 
 It installs the packages, builds the sandbox image, starts a private OpenShell gateway on this machine and writes `config.json`. It can be run again. It takes the first free port from 17710, or use `bash setup.sh PORT`. It also creates the private folder `~/.own-desk` for step 4, unless `config.json` already names another `privateDir`.
 
-**Expect** one line per attempt at the end, all `PASS`, and `33 of 33 as the policy says` for the three sample people. "Blocked" is the right answer for another person's desk. The check takes about a minute, the first installation two or three. It uses no model and no Slack.
+**Expect** one line per attempt at the end, all `PASS`, and `33 of 33 as the policy says` for the three sample people, or `56 of 56` for four. "Blocked" is the right answer for another person's desk. The check takes about a minute, the first installation two or three. It uses no model and no Slack.
 
 The gateway step prints that `openshell` was added and set as active. That is inside this folder only. Another OpenShell gateway of the same account keeps its own settings.
 
