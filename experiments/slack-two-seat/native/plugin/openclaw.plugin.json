@@ -1,0 +1,18 @@
+{
+  "id": "own-desk",
+  "name": "Own Desk",
+  "description": "A shared office. Every person's commands run in that person's own OpenShell sandbox.",
+  "activation": {"onStartup": true},
+  "contracts": {"tools": ["office"]},
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["desks", "argv"],
+    "properties": {
+      "desks": {"type": "object", "additionalProperties": {"type": "object"}},
+      "argv": {"type": "array", "items": {"type": "string"}},
+      "log": {"type": "string"},
+      "offline": {"type": "boolean"}
+    }
+  }
+}

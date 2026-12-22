@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@openclaw/openshell-sandbox": "2026.12.16",
+    "@openclaw/slack": "2026.12.16",
     "@types/node": "24.12.0",
     "openclaw": "2026.12.16",
     "prettier": "3.6.2",
