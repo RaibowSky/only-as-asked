@@ -16,7 +16,7 @@ import fake
 from seat_gate import Denied
 import relay
 from host.contract import NOTICE, PEOPLE, fixtures, office_files, verify_report
-from layout import present, problems, render
+from layout import answer_problems, present, problems, render
 
 SAMPLES = json.loads((HERE.parent / "tests/reports.json").read_bytes())
 
@@ -160,6 +160,18 @@ class OfflineBoundary(TestCase):
                         dict(good, items=good["items"][:3]), dict(good, items=good["items"][::-1]),
                         dict(good, headline=good["headline"] + " See Z-123.")):
                 self.assertTrue(problems(values, bad))
+
+    def test_free_answer_feedback(self):
+        values = list(fixtures("A").values())
+        used = [dict(id="A-731", quote="Checkout fails after")]
+        good = dict(answer="Start with A-731. You have 2 open tickets.", used=used)
+        self.assertEqual(answer_problems(values, "what first?", good), [])
+        self.assertEqual(answer_problems(values, "wifi?", dict(answer="My tickets do not say.", used=[])), [])
+        self.assertEqual(answer_problems(values, "哪件最急？", dict(answer="最急的是 A-731。", used=used)), [])
+        for question, bad in (("哪件最急？", good), ("x", dict(good, used=[])), ("x", dict(good, answer="Start with the checkout.")), ("x", dict(good, answer="See B-284.")), ("x", dict(good, answer="It failed 57 times.")),
+                              ("x", dict(good, answer="a <b> c")), ("x", dict(good, used=[dict(id="A-731", quote="I made this up")])), ("x", dict(good, extra=1)),
+                              ("x", dict(good, used=[dict(id="B-284", quote="Terminal 3 rejects")])), ("x", None)):
+            self.assertTrue(answer_problems(values, question, bad), bad)
 
     def test_cloud_marker_is_required_and_exact(self):
         name = "nemotron-3-super:cloud"

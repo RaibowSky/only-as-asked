@@ -69,6 +69,8 @@ def answer_problems(values, question, arg):
     body, out = arg["answer"], []
     if type(body) is not str or not 2 <= len(body) <= 900 or body != body.strip() or BAD.search(body.replace("\n", " ")):
         return ["answer must be plain text of 2 to 900 characters without markup."]
+    if re.search("[\u3400-\u9fff]", question) and not re.search("[\u3400-\u9fff]", body):
+        out.append("My question is in Chinese. Write answer in Traditional Chinese.")
     if any(n not in rows for n in TICKET.findall(body)):
         out.append("Mention only my own tickets.")
     known = set(re.findall("[0-9]+", " ".join([values[2], question, *rows.values()])))
@@ -79,6 +81,8 @@ def answer_problems(values, question, arg):
             out.append("Each entry of used needs the id of one of my tickets and a quote.")
         elif len(x["quote"].strip().rstrip(".")) < 8 or x["quote"].strip().rstrip(".") not in rows[x["id"]]:
             out.append(x["id"] + ": quote must be copied from the ticket character for character.")
+        elif x["id"] not in body:
+            out.append("Name " + x["id"] + " in answer, because you used it.")
     if set(TICKET.findall(body)) - {x["id"] for x in arg["used"] if type(x) is dict and type(x.get("id")) is str}:
         out.append("Every ticket named in answer needs an entry in used.")
     return out

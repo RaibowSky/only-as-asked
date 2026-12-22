@@ -49,6 +49,6 @@ try{
   const at=posts.length,[a,b]=await Promise.all([o.request('A','今天哪件最急？'),o.request('B','what is still open for me?')]);
   assert.deepEqual([a.state,b.state],['DELIVERED','DELIVERED']);
   const text=Object.fromEntries(posts.slice(at));
-  assert(text.A.includes('A-731')&&/[\u3400-\u9fff]/.test(text.A)&&!/B-\d/.test(text.A));assert(text.B.includes('B-284')&&!/A-\d/.test(text.B));
+  assert(text.A.includes('A-731')&&/[\u3400-\u9fff]/.test(text.A)&&!/B-\d/.test(text.A),text.A);assert(text.B.includes('B-284')&&!/A-\d/.test(text.B),text.B);
   console.log(text,JSON.stringify({test:'talk',namespace,ok:true}));
 }finally{Date.now=real;await o.shutdown()}
