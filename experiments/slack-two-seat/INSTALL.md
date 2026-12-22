@@ -33,6 +33,8 @@ It installs the packages, builds the sandbox image, starts a private OpenShell g
 
 **Expect** one line per attempt at the end, all `PASS`, and `12 of 12 as the policy says` for the three sample people. It is four lines per person, so 16 for four people. "Blocked" is the right answer for another person's desk. "Opened" is right only after the owner said yes. The check takes about a minute, the first installation two or three. It uses no model and no Slack.
 
+The gateway step prints that `openshell` was added and set as active. That is inside this folder only. Another OpenShell gateway of the same account keeps its own settings.
+
 If a line says `FAIL`, the sandboxes on this machine do not keep people apart. Stop there and do not connect Slack.
 
 ## 3. The model

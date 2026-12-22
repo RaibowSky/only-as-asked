@@ -50,7 +50,7 @@ The live trial used a Windows operator with a separate Linux host. For that setu
 
 ### Adding a person
 
-1. Add an entry to `host/office.json`: an unused letter as `seat`, their Slack display name, a new `desk` folder name, `role` (`member` or `manager`), which tickets come `first` (`open` or `resolved`), and 1 to 6 tickets whose IDs start with the seat letter.
+1. Add an entry to `host/office.json`: an unused letter as `seat`, their Slack display name, a new `desk` folder name, `role` (`member` or `manager`), which tickets come `first` (`open` or `resolved`), and 1 to 6 tickets. A ticket ID is the seat letter, a dash and three digits, like `D-101`. Its text is 20 to 300 plain characters without `< > & @ #`.
 2. Run `bash setup.sh` again. With a separate host, copy `host/` there again and run `bash gateway.sh people`.
 3. They send the app one message in Slack. Run `node kit/cli.mjs link`, compare the names, then `node kit/cli.mjs link --confirm`, and restart.
 
