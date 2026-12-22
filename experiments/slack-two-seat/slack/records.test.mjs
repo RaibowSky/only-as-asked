@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {records} from '../kit/records.mjs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {NOTICE} from './people.mjs';
 const min=60000;
 function book(){
@@ -43,4 +45,8 @@ test('manager view | who and today name people and results, never contents',()=>
   assert.doesNotMatch(who+today,/[A-C]-\d{3}/);
   at.ms+=24*60*min;assert.equal(b.today(),'Nothing happened today.');
   b.post('Company notice: New.');assert.equal(b.notice(),'Company notice: New.');
+});
+test('command line | loads and prints its usage',()=>{
+  const r=spawnSync(process.execPath,[fileURLToPath(new URL('../kit/cli.mjs',import.meta.url))],{encoding:'utf8',windowsHide:true});
+  assert(r.status===2&&/^Usage: .*prove \| link/.test(r.stdout)&&!r.stderr);
 });

@@ -10,7 +10,7 @@ socket_path="/run/docker.sock"
 sandbox_label="oaa-kit"
 image_pull_policy="if_not_present"
 persist_workspace=false
-# Required: each job mounts its own two read-only named volumes.
+# Required: each job mounts its own three named volumes.
 allow_driver_config=true
 enable_bind_mounts=false
 [openshell.drivers.docker.resource_admission]

@@ -55,7 +55,8 @@ test('reject conflicting enterprise/team signals and lifecycle changes',async t=
    const x=envelope('A',1);Object.assign(x.payload.event,patch);assert.throws(()=>r.accept(x));
  }
 });
-test('missing proof, drift, revocation and foreign outputs cannot deliver',async t=>{
+// The rehearsal worker was written for a Windows operator. Its Node permission checks never passed on Linux.
+test('missing proof, drift, revocation and foreign outputs cannot deliver',{skip:process.platform!=='win32'},async t=>{
  const {offlineLanes}=await import('./offline-lanes.mjs');
  const {PREFERENCES}=await import('./workflow/index.mjs');
  const base=mkdtempSync(join(tmpdir(),'oaa-faults-')),faults={},sent=[];

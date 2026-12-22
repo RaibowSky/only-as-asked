@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setImmediate as turn} from 'node:timers/promises';
-import {startWindowsSlack,exerciseTransport,settingsShape} from './transport.mjs';
+import {startWindowsSlack,exerciseTransport,settingsShape,matchPeople} from './transport.mjs';
 import {clock,config,envelope,identity,receipt} from './fixtures.mjs';
 
 const hello={type:'hello',connection_info:{app_id:config.app}};
@@ -221,4 +221,14 @@ test('Kit | URL app hash accepts exactly 64 lowercase hexadecimal digits, hello 
   ws.receive(hello);ws.receive(envelope('A',2));await turn();
   assert.deepEqual(x.worked,['A']);
   assert.deepEqual(x.observed,['READY','DELIVERED']);
+});
+test('linking proposes only one clear account per name',()=>{
+  const people=[{seat:'A',name:'Rainbow Sky'},{seat:'B',name:'NING'},{seat:'C',name:'Morgan'},{seat:'D',name:'Robin'}];
+  const user=(id,name,extra={})=>({id,name:name.toLowerCase(),real_name:name,profile:{},...extra});
+  const users=[user('U000000001','rainbow sky'),user('U000000002','x',{profile:{display_name:'NING'}}),user('U000000005','NING',{is_bot:true}),
+    user('U000000003','Morgan'),user('U000000006','Morgan'),user('U000000004','Robin')];
+  const rooms=['1','2','3','6'].map(n=>({id:'D00000000'+n,is_im:true,user:'U00000000'+n}));
+  const {bindings,notes}=matchPeople(people,{auth:{team_id:'T000000001',user_id:'U000000000'},bot:{app_id:'A000000001'},users,rooms});
+  assert.deepEqual(bindings.members,{A:{user:'U000000001',dm:'D000000001'},B:{user:'U000000002',dm:'D000000002'}});
+  assert.match(notes[2],/2 accounts use this name/);assert.match(notes[3],/send one message/);
 });

@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {settings,python,packages,modelCheck,sshStarts,childEnv,root} from './config.mjs';
 import {offline} from './offline.mjs';
 import {office} from './lanes.mjs';
-import {startWindowsSlack,preflightWindowsSlack,readWindowsBindings} from '../slack/transport.mjs';
+import {linkPeople,startWindowsSlack,preflightWindowsSlack,readWindowsBindings} from '../slack/transport.mjs';
 import {check} from '../slack/receiver.mjs';
 import {PEOPLE,person} from '../slack/people.mjs';
 
@@ -95,7 +95,7 @@ async function run(command){
       transport=await startWindowsSlack({privateDir:cfg.privateDir,lanes:o.lanes,authorizeLive:()=>true,
         observe:state=>console.log('Slack',state==='REJECTED'?'no action (own message echo or refused request)':state)});
       if(stopping){await transport.close();return}
-    }else console.log('Simulated Slack and sandbox · type request A, request all, or: A Show me NING's tickets');
+    }else console.log("Simulated Slack and sandbox · type request A, request all, or: A Show me NING's tickets");
     console.log('Operator console · suspend A, restore A, status, quit');
     rl=createInterface({input:process.stdin,terminal:false});
     for await(const input of rl){
@@ -124,10 +124,16 @@ try{
   const [cmd,extra,...rest]=process.argv.slice(2);
   if(cmd==='check'&&!rest.length&&(!extra||extra==='--live'))await doctor(!!extra);
   else if(cmd==='prove'&&extra===undefined)prove();
+  else if(cmd==='link'&&(!extra||extra==='--confirm')&&!rest.length){
+    const {notes,saved}=await linkPeople({privateDir:settings(true).privateDir,people:PEOPLE,confirm:!!extra});
+    for(const n of notes)console.log(n);
+    console.log(saved?'Saved. Start with: node kit/cli.mjs live --connect':extra?'Not saved. At least two people are needed.':
+      'Nothing saved yet. Compare each Slack username with the real person, then run: node kit/cli.mjs link --confirm');
+  }
   else if(['demo','offline','rehearse','live'].includes(cmd)&&
     (cmd==='live'?extra==='--connect':!extra)&&!rest.length)await run(cmd);
   else{
-    console.log('Usage: node kit/cli.mjs check [--live] | prove | demo | offline | rehearse | live --connect');
+    console.log('Usage: node kit/cli.mjs check [--live] | prove | link [--confirm] | demo | offline | rehearse | live --connect');
     process.exitCode=2;
   }
 }catch{

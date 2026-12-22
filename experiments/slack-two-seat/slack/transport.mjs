@@ -1,7 +1,7 @@
 // Windows owns both bearer tokens and the short-lived URL. Importing this
 // module performs no credential, network or service operations.
 import {spawnSync} from 'node:child_process';
-import {closeSync,fstatSync,lstatSync,openSync,readSync,realpathSync} from 'node:fs';
+import {closeSync,fstatSync,lstatSync,openSync,readSync,realpathSync,writeFileSync} from 'node:fs';
 import {bindSocket} from './socket.mjs';
 import {routes} from './receiver.mjs';
 import {join,resolve,relative,isAbsolute,sep} from 'node:path';
@@ -302,6 +302,49 @@ export function preflightWindowsSlack(privateDir){
     readWindowsBindings(privateDir);
     parse(privateFile(operatorRoot(privateDir),'slack.env'));
     return true;
+  }catch{deny()}
+}
+
+// Match the names in the office file with Slack accounts. A display name is not proof of
+// who somebody is, so this only proposes. The operator compares the list and confirms.
+export function matchPeople(people,{auth,bot,users,rooms}){
+  const members={},notes=[];
+  const same=(a,b)=>typeof a==='string'&&a.trim().toLowerCase()===b.toLowerCase();
+  for(const p of people){
+    const found=users.filter(u=>!u.deleted&&!u.is_bot&&u.id!=='USLACKBOT'&&(same(u.profile?.display_name,p.name)||same(u.real_name,p.name)));
+    const room=found.length===1&&rooms.find(r=>r.is_im===true&&r.user===found[0].id);
+    if(!found.length)notes.push(p.name+': no Slack account with this name');
+    else if(found.length>1)notes.push(p.name+': '+found.length+' accounts use this name, so none was chosen');
+    else if(found[0].is_restricted||found[0].is_ultra_restricted)notes.push(p.name+': guest accounts are not supported');
+    else if(!room)notes.push(p.name+': ask them to open the app in Slack and send one message, then try again');
+    else{members[p.seat]={user:found[0].id,dm:room.id};notes.push(p.name+': found, Slack username '+found[0].name)}
+  }
+  return {bindings:{workspace:auth.team_id,app:bot.app_id,bot:auth.user_id,members},notes};
+}
+export async function linkPeople({privateDir,people,confirm=false}){
+  try{
+    const root=operatorRoot(privateDir),{BOT}=parse(privateFile(root,'slack.env'));
+    const get=async(method,args={})=>json(await fetch('https://slack.com/api/'+method+'?'+new URLSearchParams(args),
+      {headers:{Authorization:'Bearer '+BOT},redirect:'error',signal:AbortSignal.timeout(10000)}));
+    const auth=await get('auth.test'),{bot}=await get('bots.info',{bot:auth.bot_id});
+    const [{members:users},{channels:rooms}]=await Promise.all([get('users.list',{limit:'200'}),get('conversations.list',{types:'im',limit:'200'})]);
+    const out=matchPeople(people,{auth,bot,users,rooms}),file=join(root,'bindings.json');
+    let saved=false;
+    if(confirm&&Object.keys(out.bindings.members).length>=2){
+      routes(out.bindings);
+      // Somebody who is already linked keeps exactly the same account.
+      if(lstatSync(file,{throwIfNoEntry:false})){
+        const old=readWindowsBindings(privateDir);
+        need(['workspace','app','bot'].every(k=>old[k]===out.bindings[k]));
+        for(const [s,m] of Object.entries(old.members)){
+          const now=out.bindings.members[s]??=m;
+          need(now.user===m.user&&now.dm===m.dm);
+        }
+      }
+      writeFileSync(file,JSON.stringify(out.bindings,null,2)+'\n',{mode:0o600});
+      readWindowsBindings(privateDir);saved=true;
+    }
+    return {notes:out.notes,saved};
   }catch{deny()}
 }
 
